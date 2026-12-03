@@ -1,0 +1,44 @@
+{
+  // Standalone (no Astro base), so the same file builds in the public repository. These are the
+  // options astro/tsconfigs/strict set that matter here.
+  "compilerOptions": {
+    "strict": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    // The engine stays in src/lib and src/fonts; this build emits it into dist.
+    // rootDir is the repository root, so dist mirrors the paths of the sources.
+    "rootDir": "../..",
+    "outDir": "dist",
+    "noEmit": false,
+    "declaration": true,
+    // Node 22 and later (engines); the lib matches the root project's ESNext.
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    // The sources import each other as './render.ts'; the emit turns that into './render.js'.
+    "rewriteRelativeImportExtensions": true,
+    "allowImportingTsExtensions": false,
+    "allowJs": false,
+    "erasableSyntaxOnly": true,
+    "types": ["node"]
+  },
+  "include": [
+    "index.ts",
+    "cli.ts",
+    "../../src/lib/render.ts",
+    "../../src/lib/repair.ts",
+    "../../src/lib/presets.ts",
+    "../../src/lib/theme.ts",
+    "../../src/lib/style.ts",
+    "../../src/lib/errors.ts",
+    "../../src/lib/table-chart.ts",
+    "../../src/lib/maker.ts",
+    "../../src/fonts/plex.ts"
+  ],
+  "exclude": []
+}

@@ -1,0 +1,68 @@
+# Builds @chartpng/render on every push and checks that the packed package draws.
+# A tag render-v<version> also publishes that version to npm with trusted publishing (OIDC):
+# no npm token is stored anywhere, and npm adds a provenance statement for this repository.
+name: Render engine
+on:
+  push:
+    branches: [main]
+    tags: ['render-v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --no-frozen-lockfile
+      - name: Build, pack and draw from the packed package
+        run: |
+          cd packages/render
+          node build.mjs
+          npm pack --pack-destination "$RUNNER_TEMP" --silent
+          mkdir "$RUNNER_TEMP/try" && cd "$RUNNER_TEMP/try"
+          echo '{"name":"try","private":true,"type":"module"}' > package.json
+          npm install --no-audit --no-fund --silent "$RUNNER_TEMP"/chartpng-render-*.tgz
+          node --input-type=module -e "
+            import { render, fromTable } from '@chartpng/render';
+            const png = render(fromTable('a,b\nx,1\ny,2\n', { type: 'bar' }).config);
+            if (png.subarray(1, 4).toString() !== 'PNG') process.exit(1);
+            console.log('drew', png.length, 'bytes');
+          "
+          printf 'a,b\nx,1\ny,2\n' > t.csv
+          npx chartpng-render t.csv --table line -o t.png
+          test -s t.png
+  publish:
+    if: startsWith(github.ref, 'refs/tags/render-v')
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --no-frozen-lockfile
+          # Trusted publishing needs npm 11.5.1 or later.
+          npm install -g npm@11
+      - name: The tag names the package's version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(node -p "require('./packages/render/package.json').version")
+          [ "$TAG" = "render-v$version" ] || { echo "Tag $TAG does not match version $version" >&2; exit 1; }
+      - name: Publish
+        working-directory: packages/render
+        run: npm publish --access public

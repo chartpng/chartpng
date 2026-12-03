@@ -1,0 +1,304 @@
+{
+  "repaired": [
+    {
+      "name": "fenced json",
+      "text": "```json\n{\"type\":\"bar\",\"data\":{\"labels\":[\"a\"],\"datasets\":[{\"data\":[1]}]}}\n```",
+      "fixes": [
+        "code_fence"
+      ]
+    },
+    {
+      "name": "fence without language",
+      "text": "```\n{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1]}]}}\n```",
+      "fixes": [
+        "code_fence"
+      ]
+    },
+    {
+      "name": "fence with prose around",
+      "text": "Here is your chart:\n```json\n{\"type\":\"line\",\"data\":{\"datasets\":[{\"data\":[1,2]}]}}\n```\nHope it helps!",
+      "fixes": [
+        "code_fence"
+      ]
+    },
+    {
+      "name": "fence never closed",
+      "text": "```json\n{\"type\":\"pie\",\"data\":{\"labels\":[\"a\",\"b\"],\"datasets\":[{\"data\":[1,2]}]}}",
+      "fixes": [
+        "code_fence"
+      ]
+    },
+    {
+      "name": "fence on one line",
+      "text": "```json {\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1]}]}}```",
+      "fixes": [
+        "code_fence"
+      ]
+    },
+    {
+      "name": "trailing comma in object",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1,2],}],},}",
+      "fixes": [
+        "trailing_comma"
+      ]
+    },
+    {
+      "name": "trailing comma in array, spaced",
+      "text": "{\"type\":\"bar\",\"data\":{\"labels\":[\"a\",\"b\",\n  ],\"datasets\":[{\"data\":[1,2 , ]}]}}",
+      "fixes": [
+        "trailing_comma"
+      ]
+    },
+    {
+      "name": "single quotes everywhere",
+      "text": "{'type':'doughnut','data':{'labels':['x','y'],'datasets':[{'data':[3,4]}]}}",
+      "fixes": [
+        "single_quotes"
+      ]
+    },
+    {
+      "name": "double quote inside single quoted string",
+      "text": "{\"type\":\"bar\",\"data\":{\"labels\":['say \"hi\"'],\"datasets\":[{\"data\":[1]}]}}",
+      "fixes": [
+        "single_quotes"
+      ]
+    },
+    {
+      "name": "escaped apostrophe in single quoted string",
+      "text": "{\"type\":\"bar\",\"data\":{\"labels\":['it\\'s'],\"datasets\":[{\"data\":[1]}]}}",
+      "fixes": [
+        "single_quotes"
+      ]
+    },
+    {
+      "name": "unquoted keys",
+      "text": "{\"type\":\"bar\",data:{labels:[\"a\",\"b\"],datasets:[{data:[1,2]}]}}",
+      "fixes": [
+        "unquoted_keys"
+      ]
+    },
+    {
+      "name": "js object literal",
+      "text": "{type: 'bar', data: {labels: ['a', 'b'], datasets: [{label: 'x', data: [1, 2]}]}}",
+      "fixes": [
+        "single_quotes",
+        "unquoted_keys"
+      ]
+    },
+    {
+      "name": "js object literal with trailing commas",
+      "text": "{\n  type: 'line',\n  data: {\n    labels: ['a', 'b'],\n    datasets: [{ label: 'x', data: [1, 2], }],\n  },\n}",
+      "fixes": [
+        "trailing_comma",
+        "single_quotes",
+        "unquoted_keys"
+      ]
+    },
+    {
+      "name": "dollar and underscore keys",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1]}]},\"options\":{_a:1,$b:2}}",
+      "fixes": [
+        "unquoted_keys"
+      ]
+    },
+    {
+      "name": "numeric unquoted key",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1]}]},\"options\":{x:{1:\"a\"}}}",
+      "fixes": [
+        "unquoted_keys"
+      ]
+    },
+    {
+      "name": "function string as callback",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1]}]},\"options\":{\"scales\":{\"y\":{\"ticks\":{\"callback\":\"function(value){return '$' + value}\"}}}}}",
+      "fixes": [
+        "function_string"
+      ]
+    },
+    {
+      "name": "named function string",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1]}]},\"options\":{\"scales\":{\"y\":{\"ticks\":{\"callback\":\"function fmt(v, i) {\\n  return v + 'k';\\n}\"}}}}}",
+      "fixes": [
+        "function_string"
+      ]
+    },
+    {
+      "name": "arrow function string",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1]}]},\"options\":{\"scales\":{\"y\":{\"ticks\":{\"callback\":\"(v) => v + '%'\"}}}}}",
+      "fixes": [
+        "function_string"
+      ]
+    },
+    {
+      "name": "arrow with two params",
+      "text": "{\"type\":\"line\",\"data\":{\"datasets\":[{\"data\":[1]}]},\"options\":{\"plugins\":{\"tooltip\":{\"callbacks\":{\"label\":\"(ctx, extra) => ctx.formattedValue\"}}}}}",
+      "fixes": [
+        "function_string"
+      ]
+    },
+    {
+      "name": "bare arrow function string",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1]}]},\"options\":{\"scales\":{\"y\":{\"ticks\":{\"callback\":\"v => v * 2\"}}}}}",
+      "fixes": [
+        "function_string"
+      ]
+    },
+    {
+      "name": "function string in a dataset",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1],\"backgroundColor\":\"function(ctx){return 'red'}\"}]}}",
+      "fixes": [
+        "function_string"
+      ]
+    },
+    {
+      "name": "two function strings",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1]}]},\"options\":{\"scales\":{\"x\":{\"ticks\":{\"callback\":\"function(v){return v}\"}},\"y\":{\"ticks\":{\"callback\":\"(v) => v\"}}}}}",
+      "fixes": [
+        "function_string"
+      ]
+    },
+    {
+      "name": "missing type",
+      "text": "{\"data\":{\"labels\":[\"a\"],\"datasets\":[{\"data\":[1]}]}}",
+      "fixes": [
+        "missing_type"
+      ]
+    },
+    {
+      "name": "missing type, js style",
+      "text": "{data: {labels: ['a', 'b'], datasets: [{data: [1, 2]}]}}",
+      "fixes": [
+        "single_quotes",
+        "unquoted_keys",
+        "missing_type"
+      ]
+    },
+    {
+      "name": "double encoded",
+      "text": "\"{\\\"type\\\":\\\"bar\\\",\\\"data\\\":{\\\"labels\\\":[\\\"Ene\\\",\\\"Feb\\\"],\\\"datasets\\\":[{\\\"label\\\":\\\"Ventas\\\",\\\"data\\\":[1,2]}]}}\"",
+      "fixes": [
+        "double_encoded"
+      ]
+    },
+    {
+      "name": "double encoded then fenced",
+      "text": "```json\n\"{\\\"type\\\":\\\"bar\\\",\\\"data\\\":{\\\"labels\\\":[\\\"Ene\\\",\\\"Feb\\\"],\\\"datasets\\\":[{\\\"label\\\":\\\"Ventas\\\",\\\"data\\\":[1,2]}]}}\"\n```",
+      "fixes": [
+        "code_fence",
+        "double_encoded"
+      ]
+    },
+    {
+      "name": "triple encoded",
+      "text": "\"\\\"{\\\\\\\"type\\\\\\\":\\\\\\\"bar\\\\\\\",\\\\\\\"data\\\\\\\":{\\\\\\\"labels\\\\\\\":[\\\\\\\"Ene\\\\\\\",\\\\\\\"Feb\\\\\\\"],\\\\\\\"datasets\\\\\\\":[{\\\\\\\"label\\\\\\\":\\\\\\\"Ventas\\\\\\\",\\\\\\\"data\\\\\\\":[1,2]}]}}\\\"\"",
+      "fixes": [
+        "double_encoded"
+      ]
+    },
+    {
+      "name": "double encoded with a single quoted wrapper",
+      "text": "'{\"type\":\"bar\",\"data\":{\"labels\":[\"Ene\",\"Feb\"],\"datasets\":[{\"label\":\"Ventas\",\"data\":[1,2]}]}}'",
+      "fixes": [
+        "single_quotes",
+        "double_encoded"
+      ]
+    },
+    {
+      "name": "fenced js object with everything",
+      "text": "```javascript\n{\n  data: {\n    labels: ['Q1', 'Q2',],\n    datasets: [{ label: 'x', data: [1, 2], },],\n  },\n  options: { scales: { y: { ticks: { callback: 'function(v){return v+\"%\"}' } } } },\n}\n```",
+      "fixes": [
+        "trailing_comma",
+        "code_fence",
+        "single_quotes",
+        "unquoted_keys",
+        "function_string",
+        "missing_type"
+      ]
+    },
+    {
+      "name": "strings with colons and commas as unquoted-key look-alikes",
+      "text": "{type:'bar',data:{labels:['a: b, c: d','e'],datasets:[{data:[1,2]}]}}",
+      "fixes": [
+        "single_quotes",
+        "unquoted_keys"
+      ]
+    },
+    {
+      "name": "comma then bracket inside a string",
+      "text": "{\"type\":\"bar\",\"data\":{\"labels\":[\"a,]\",\"b,}\"],\"datasets\":[{\"data\":[1,2],}]}}",
+      "fixes": [
+        "trailing_comma"
+      ]
+    }
+  ],
+  "refused": [
+    {
+      "name": "empty",
+      "text": ""
+    },
+    {
+      "name": "prose",
+      "text": "please make me a bar chart of sales"
+    },
+    {
+      "name": "cut off",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1,2"
+    },
+    {
+      "name": "unterminated string",
+      "text": "{\"type\":\"bar\",\"data\":{\"labels\":[\"abc]}}"
+    },
+    {
+      "name": "missing comma",
+      "text": "{\"type\":\"bar\" \"data\":{\"datasets\":[{\"data\":[1]}]}}"
+    },
+    {
+      "name": "missing colon",
+      "text": "{\"type\" \"bar\",\"data\":{}}"
+    },
+    {
+      "name": "line comments",
+      "text": "{\n  // the chart\n  \"type\": \"bar\",\n  \"data\": {\"datasets\":[{\"data\":[1]}]}\n}"
+    },
+    {
+      "name": "undefined value",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1]}]},\"options\":{\"a\":undefined}}"
+    },
+    {
+      "name": "NaN in data",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1,NaN]}]}}"
+    },
+    {
+      "name": "python literals",
+      "text": "{'type': 'bar', 'data': None, 'x': True}"
+    },
+    {
+      "name": "unquoted function value",
+      "text": "{type:\"bar\",data:{datasets:[{data:[1]}]},options:{scales:{y:{ticks:{callback:function(v){return v}}}}}}"
+    },
+    {
+      "name": "unquoted arrow value",
+      "text": "{type:\"bar\",data:{datasets:[{data:[1]}]},options:{scales:{y:{ticks:{callback:(v)=>v}}}}}"
+    },
+    {
+      "name": "backtick strings",
+      "text": "{type:`bar`,data:{datasets:[{data:[1]}]}}"
+    },
+    {
+      "name": "raw newline inside a string",
+      "text": "{\"type\":\"bar\",\"data\":{\"labels\":[\"a\nb\"],\"datasets\":[{\"data\":[1]}]}}"
+    },
+    {
+      "name": "apostrophe inside single quotes",
+      "text": "{'type':'bar','data':{'labels':['it's'],'datasets':[{'data':[1]}]}}"
+    },
+    {
+      "name": "double comma",
+      "text": "{\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1,,2]}]}}"
+    },
+    {
+      "name": "prose with no fence",
+      "text": "Sure! {\"type\":\"bar\",\"data\":{\"datasets\":[{\"data\":[1]}]}} Enjoy"
+    }
+  ]
+}

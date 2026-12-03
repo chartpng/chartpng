@@ -1,0 +1,13 @@
+{
+  "type": "bar",
+  "data": {
+    "labels": ["Spain", "Mexico", "Colombia", "Argentina", "Chile", "Peru"],
+    "datasets": [{ "data": [3200, 5400, 4100, 2300, 1800, 900] }]
+  },
+  "options": {
+    "plugins": {
+      "title": { "display": true, "text": "Orders by country" },
+      "chartpng": { "preset": "ranking", "suffix": " orders" }
+    }
+  }
+}

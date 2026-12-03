@@ -1,0 +1,40 @@
+{
+  "name": "@chartpng/render",
+  "version": "0.1.2",
+  "description": "Chart.js config to PNG on the server, without a browser. The engine behind chartpng.dev.",
+  "type": "module",
+  "main": "./dist/packages/render/index.js",
+  "types": "./dist/packages/render/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/packages/render/index.d.ts",
+      "default": "./dist/packages/render/index.js"
+    }
+  },
+  "bin": {
+    "chartpng-render": "./bin/chartpng-render.js"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.0.13",
+    "chart.js": "4.6.1"
+  },
+  "engines": { "node": ">=22" },
+  "keywords": ["chart", "chart.js", "png", "image", "canvas", "server-side"],
+  "homepage": "https://chartpng.dev",
+  "repository": { "type": "git", "url": "git+https://github.com/chartpng/chartpng.git", "directory": "packages/render" },
+  "bugs": { "email": "hola@chartpng.dev" },
+  "author": "ChartPNG <hola@chartpng.dev> (https://chartpng.dev)",
+  "license": "MIT"
+}

@@ -6,7 +6,7 @@ Chart.js configs in, PNG images out, by URL. Put charts where JavaScript can't r
 https://chartpng.dev/chart?c={"type":"bar","data":{"labels":["Mon","Tue","Wed"],"datasets":[{"label":"Signups","data":[12,19,7]}]}}
 ```
 
-This repository holds the open parts of [ChartPNG](https://chartpng.dev): the JavaScript client, the MCP server and the n8n workflow templates. The render engine is MIT too and lives on npm as [`@chartpng/render`](https://www.npmjs.com/package/@chartpng/render); the hosted service around it is not public. Free images carry a small watermark; Pro removes it ([pricing](https://chartpng.dev/#pricing)).
+This repository holds the open parts of [ChartPNG](https://chartpng.dev): the render engine, the JavaScript client, the MCP server and the n8n workflow templates. The hosted service around the engine is not public. Free images carry a small watermark; Pro removes it ([pricing](https://chartpng.dev/#pricing)).
 
 ## Packages
 
@@ -27,7 +27,7 @@ Each package's README has the options and the setup for other MCP clients.
 
 ## Draw charts yourself
 
-[`@chartpng/render`](https://www.npmjs.com/package/@chartpng/render) draws a Chart.js config, or a CSV, as a PNG in Node with no browser and no watermark. It is the engine chartpng.dev runs.
+[`@chartpng/render`](https://www.npmjs.com/package/@chartpng/render) draws a Chart.js config, or a CSV, as a PNG in Node with no browser and no watermark. It is the engine chartpng.dev runs, and its source is here: [`packages/render`](packages/render) and the [`src`](src) files it is built from. Each version is published to npm from this repository by [a workflow](.github/workflows/render.yml) with npm provenance.
 
 ```bash
 npx -p @chartpng/render chartpng-render data.csv --table line --title "Signups" -o signups.png

@@ -1,0 +1,13 @@
+{
+  "type": "line",
+  "data": {
+    "labels": ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8"],
+    "datasets": [{ "data": [8200, 8900, 8700, 9600, 10100, 9800, 11200, 12480] }]
+  },
+  "options": {
+    "plugins": {
+      "title": { "display": true, "text": "Monthly revenue" },
+      "chartpng": { "preset": "kpi", "prefix": "$", "previous": 9400 }
+    }
+  }
+}

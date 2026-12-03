@@ -11,7 +11,9 @@ The open parts of [ChartPNG](https://chartpng.dev), a service that turns a Chart
 - `templates/n8n`: n8n workflow templates, imported by URL from `https://chartpng.dev/templates/n8n/<file>`.
 - `.github/charts` and `.github/workflows/star-history.yml`: this repository's own star chart, redrawn by [`chartpng/chart-action`](https://github.com/chartpng/chart-action).
 
-The drawing engine is not here. It is [`@chartpng/render`](https://www.npmjs.com/package/@chartpng/render) on npm (MIT). The hosted service (watermark, keys, limits, dashboard) is not public.
+- `packages/render` and `src/`: `@chartpng/render`, the drawing engine (MIT). `src/` holds exactly the files the package is built from; `node packages/render/build.mjs` compiles them into `packages/render/dist`. `.github/workflows/render.yml` builds it on every push and publishes a tag `render-v<version>` to npm with trusted publishing.
+
+The hosted service around the engine (watermark, keys, limits, dashboard) is not public.
 
 ## How changes land
 
@@ -20,6 +22,8 @@ This repository is generated from a private one, which holds the tests and is th
 ## Trying things locally
 
 Node 22 or later, then `pnpm install` at the root (a pnpm workspace links the client into the MCP server).
+
+- Engine: `node packages/render/build.mjs`, then `node packages/render/bin/chartpng-render.js some.csv --table bar -o out.png`.
 
 - Client: `node -e "import('./packages/chartpng/index.js').then(m => console.log(Object.keys(m)))"`, then build a URL with it and open it.
 - MCP server: `node packages/chartpng-mcp/index.js` speaks MCP on stdio. `CHARTPNG_API_KEY` (a Pro key, optional) removes the watermark; `CHARTPNG_BASE_URL` points it at another host.
