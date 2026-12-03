@@ -35,6 +35,10 @@ npx -p @chartpng/render chartpng-render data.csv --table line --title "Signups" 
 
 [`chartpng/chart-action`](https://github.com/chartpng/chart-action) runs it in GitHub Actions and commits the PNG when the data changed, so a chart in a README stays up to date. This repository draws its own star history with it ([workflow](.github/workflows/star-history.yml)).
 
+![Star history of this repository, drawn by chartpng/chart-action](.github/charts/stars.png)
+
+*Updated by the [workflow](.github/workflows/star-history.yml) whenever the star count changes.*
+
 ## n8n templates
 
 Import any of these in n8n with **Import from URL**, using the link in the second column.
