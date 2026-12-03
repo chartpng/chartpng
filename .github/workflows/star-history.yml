@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Append today's star count
+      - name: Append the star count if it changed
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -20,13 +20,14 @@ jobs:
           file=.github/charts/stars.csv
           mkdir -p "$(dirname "$file")"
           [ -f "$file" ] || echo 'date,stars' > "$file"
-          today=$(date -u +%F)
-          grep -q "^$today," "$file" || echo "$today,$(gh api "repos/$REPO" -q .stargazers_count)" >> "$file"
+          # A row only when the count changed, so a quiet day makes no commit.
+          stars=$(gh api "repos/$REPO" -q .stargazers_count)
+          [ "$(tail -n 1 "$file" | cut -d, -f2)" = "$stars" ] || echo "$(date -u +%F),$stars" >> "$file"
       - uses: chartpng/chart-action@v1
         with:
           table: .github/charts/stars.csv
           type: line
-          title: Stars, last 30 days
+          title: Star history
           last: 30
           output: .github/charts/stars.png
           add-paths: .github/charts/stars.csv
