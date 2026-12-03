@@ -1,0 +1,33 @@
+# Star history of this repository, drawn by chartpng/chart-action and kept in .github/charts.
+# Synced from the private source by scripts/sync-public.ts; .github/charts is the data and is never synced over.
+name: Star history
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Append today's star count
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          file=.github/charts/stars.csv
+          mkdir -p "$(dirname "$file")"
+          [ -f "$file" ] || echo 'date,stars' > "$file"
+          today=$(date -u +%F)
+          grep -q "^$today," "$file" || echo "$today,$(gh api "repos/$REPO" -q .stargazers_count)" >> "$file"
+      - uses: chartpng/chart-action@v1
+        with:
+          table: .github/charts/stars.csv
+          type: line
+          title: Stars, last 30 days
+          last: 30
+          output: .github/charts/stars.png
+          add-paths: .github/charts/stars.csv
+          commit-message: Update star history

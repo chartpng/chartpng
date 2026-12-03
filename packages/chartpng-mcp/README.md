@@ -162,7 +162,7 @@ A code in the header means the config was not strict Chart.js v4 JSON. Send the 
 Claude Code:
 
 ```bash
-claude mcp add -s user -e CHARTPNG_API_KEY=your-key chartpng -- npx -y @chartpng/mcp@0.2.0
+claude mcp add -s user -e CHARTPNG_API_KEY=your-key chartpng -- npx -y @chartpng/mcp@0.2.2
 ```
 
 Claude Desktop, Cursor and other clients (`mcpServers` in their config file):
@@ -172,7 +172,7 @@ Claude Desktop, Cursor and other clients (`mcpServers` in their config file):
   "mcpServers": {
     "chartpng": {
       "command": "npx",
-      "args": ["-y", "@chartpng/mcp@0.2.0"],
+      "args": ["-y", "@chartpng/mcp@0.2.2"],
       "env": { "CHARTPNG_API_KEY": "optional, removes the watermark" }
     }
   }

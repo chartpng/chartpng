@@ -6,7 +6,7 @@ Chart.js configs in, PNG images out, by URL. Put charts where JavaScript can't r
 https://chartpng.dev/chart?c={"type":"bar","data":{"labels":["Mon","Tue","Wed"],"datasets":[{"label":"Signups","data":[12,19,7]}]}}
 ```
 
-This repository holds the open parts of [ChartPNG](https://chartpng.dev): the JavaScript client, the MCP server and the n8n workflow templates. The rendering API runs at chartpng.dev and is not in this repository. Free images carry a small watermark; Pro removes it ([pricing](https://chartpng.dev/#pricing)).
+This repository holds the open parts of [ChartPNG](https://chartpng.dev): the JavaScript client, the MCP server and the n8n workflow templates. The render engine is MIT too and lives on npm as [`@chartpng/render`](https://www.npmjs.com/package/@chartpng/render); the hosted service around it is not public. Free images carry a small watermark; Pro removes it ([pricing](https://chartpng.dev/#pricing)).
 
 ## Packages
 
@@ -24,6 +24,16 @@ claude mcp add chartpng -- npx -y @chartpng/mcp
 ```
 
 Each package's README has the options and the setup for other MCP clients.
+
+## Draw charts yourself
+
+[`@chartpng/render`](https://www.npmjs.com/package/@chartpng/render) draws a Chart.js config, or a CSV, as a PNG in Node with no browser and no watermark. It is the engine chartpng.dev runs.
+
+```bash
+npx -p @chartpng/render chartpng-render data.csv --table line --title "Signups" -o signups.png
+```
+
+[`chartpng/chart-action`](https://github.com/chartpng/chart-action) runs it in GitHub Actions and commits the PNG when the data changed, so a chart in a README stays up to date. This repository draws its own star history with it ([workflow](.github/workflows/star-history.yml)).
 
 ## n8n templates
 

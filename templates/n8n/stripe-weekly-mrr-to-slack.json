@@ -11,9 +11,9 @@
         -60
       ],
       "parameters": {
-        "content": "### How it works\nEvery Monday at 09:00 this workflow reads the last 12 whole weeks of paid invoices from Stripe, adds them up by week and posts a KPI card to Slack: last week's revenue, the change on the week before and a 12-week sparkline. The chart is a PNG that ChartPNG (chartpng.dev) draws from a Chart.js config in the image URL, so Slack shows it like any image and nothing is uploaded.\n\nThe figure is an approximation, not MRR: the sum of paid invoices by the week they were created (UTC), tax included, with no proration, refunds or churn. With several currencies the chart uses the one with the most revenue, and the note under it counts the invoices left out. The workflow only reads from Stripe.\n\n### Setup\n1. Create a Stripe API credential and select it in **List paid invoices**. Stripe recommends a restricted key that can only read; n8n documents the secret key, so keep that as the fallback.\n2. Create a Slack credential and select it in **Post to Slack**. With a bot token, invite the app to the channel.\n3. In **Settings**, set `slackChannelId` to the channel ID (channel details in Slack, at the bottom).\n4. Run the workflow once, check the message in Slack, then activate it.\n\n### Customization\nChange `weeks` and `chartTitle` in **Settings**. Without a ChartPNG key the image carries a small chartpng.dev watermark; a signed URL removes it: https://chartpng.dev/docs#signed-urls. Guide: https://chartpng.dev/guides/stripe-mrr-to-slack",
+        "content": "### How it works\nEvery Monday at 09:00 this workflow reads the last 12 whole weeks of paid invoices from Stripe and posts a revenue report to Slack: a KPI card with last week's revenue, the change on the week before and a sparkline, and stacked bars that split each week into new subscriptions, renewals, plan changes and one-off invoices (Stripe's billing_reason).\n\nIt checks the chart image before posting and posts the figures as text if it cannot be drawn. With no paid invoices it says so instead of failing. When revenue fell more than `alertDropPercent` on the week before, it adds an @here alert.\n\nChartPNG (chartpng.dev) draws each PNG from the Chart.js config in its URL, so nothing is uploaded. The figure is an approximation, not MRR: paid invoices by the week they were created (UTC), tax included, no proration, refunds or churn. One currency per report, the biggest. The workflow only reads from Stripe.\n\n### Setup\n1. Create a Stripe API credential and select it in **List paid invoices**. Stripe recommends a restricted key that can only read; n8n documents the secret key, so keep that as the fallback.\n2. Create a Slack credential and select it in the four Slack nodes. With a bot token, invite the app to the channel.\n3. In **Settings**, set `slackChannelId` (channel details in Slack, at the bottom).\n4. Run it once, check Slack, then activate it.\n\n### Customization\nChange `weeks`, `chartTitle` and `alertDropPercent` (0 turns the alert off) in **Settings**. Without a ChartPNG key the images carry a small watermark; a signed URL removes it: https://chartpng.dev/docs#signed-urls. Guide: https://chartpng.dev/guides/stripe-mrr-to-slack",
         "width": 440,
-        "height": 720
+        "height": 900
       }
     },
     {
@@ -28,7 +28,7 @@
       "parameters": {
         "content": "## When and how far back\nRuns every Monday at 09:00 in the workflow timezone. **Settings** holds what you change; **Date range** turns `weeks` into whole weeks, Monday to Sunday, in UTC.",
         "width": 680,
-        "height": 340,
+        "height": 560,
         "color": 7
       }
     },
@@ -44,13 +44,13 @@
       "parameters": {
         "content": "## Read Stripe\nOne GET of paid invoices in the window, 100 per page, up to 20 pages. Read-only.",
         "width": 220,
-        "height": 340,
+        "height": 560,
         "color": 7
       }
     },
     {
-      "id": "stripe-section-chart",
-      "name": "Section: chart",
+      "id": "stripe-section-sum",
+      "name": "Section: sum",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
@@ -58,9 +58,25 @@
         140
       ],
       "parameters": {
-        "content": "## Build the chart\nSums each week in one currency and builds the ChartPNG image URL and the Slack blocks, with alt text. Stops with a clear error when there is nothing to chart.",
-        "width": 220,
-        "height": 340,
+        "content": "## Sum the weeks\nAdds up each week in one currency, in total and by billing reason. With no paid invoices, posts a short message instead of a chart.",
+        "width": 440,
+        "height": 560,
+        "color": 7
+      }
+    },
+    {
+      "id": "stripe-section-chart",
+      "name": "Section: charts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1420,
+        140
+      ],
+      "parameters": {
+        "content": "## Build and check the charts\nBuilds the KPI card and the stacked bars as ChartPNG URLs, then requests the KPI image once. A failed request takes the error branch.",
+        "width": 420,
+        "height": 560,
         "color": 7
       }
     },
@@ -70,13 +86,29 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1200,
+        1880,
         140
       ],
       "parameters": {
-        "content": "## Post to Slack\nA header, the chart as an image block and a note on what the figure includes.",
+        "content": "## Post to Slack\nThe report with both images, or the same figures as text when the chart could not be drawn.",
         "width": 220,
-        "height": 340,
+        "height": 560,
+        "color": 7
+      }
+    },
+    {
+      "id": "stripe-section-alert",
+      "name": "Section: alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2140,
+        140
+      ],
+      "parameters": {
+        "content": "## Alert on a drop\nWhen revenue fell more than `alertDropPercent` on the week before, a second message with @here.",
+        "width": 440,
+        "height": 560,
         "color": 7
       }
     },
@@ -134,6 +166,18 @@
               "name": "slackChannelId",
               "type": "string",
               "value": "REPLACE_WITH_CHANNEL_ID"
+            },
+            {
+              "id": "settings-alert",
+              "name": "alertDropPercent",
+              "type": "number",
+              "value": 20
+            },
+            {
+              "id": "settings-alert",
+              "name": "alertDropPercent",
+              "type": "number",
+              "value": 20
             }
           ]
         },
@@ -208,7 +252,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        720,
+        740,
         320
       ],
       "credentials": {
@@ -222,14 +266,48 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// Approximation: the sum of amount_paid of paid invoices, by the week the invoice was created.\n// No proration, refunds or churn, and tax is included. It is not MRR.\nconst { from, weeks } = $('Date range').first().json;\nconst { chartTitle } = $('Settings').first().json;\nconst WEEK = 7 * 86400;\nconst pages = $input.all().map((item) => item.json);\nif (pages.some((page) => !Array.isArray(page.data))) throw new Error('Stripe did not return a list of invoices. Check the Stripe credential.');\nif (pages.at(-1)?.has_more) throw new Error('More than 2000 paid invoices in ' + weeks + ' weeks: the figure would be wrong. Lower weeks in Settings.');\nconst invoices = pages.flatMap((page) => page.data).filter((inv) => inv.status === 'paid' && inv.created >= from && inv.created < from + weeks * WEEK);\nif (invoices.length === 0) throw new Error('No paid invoices in the last ' + weeks + ' weeks, so there is nothing to chart.');\n\n// One currency per chart: the one with the most money. Invoices in others are counted and left out.\nconst byCurrency = {};\nfor (const inv of invoices) {\n  const rows = (byCurrency[inv.currency] ??= new Array(weeks).fill(0));\n  rows[Math.floor((inv.created - from) / WEEK)] += inv.amount_paid;\n}\nconst sum = (rows) => rows.reduce((a, b) => a + b, 0);\nconst currency = Object.keys(byCurrency).sort((a, b) => sum(byCurrency[b]) - sum(byCurrency[a]))[0];\nconst skipped = invoices.filter((inv) => inv.currency !== currency).length;\n\n// Stripe amounts are in the currency's minor unit. ISK and UGX are zero-decimal but Stripe\n// still sends them with two decimals.\nconst digits = ['isk', 'ugx'].includes(currency) ? 2 : new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;\nconst values = byCurrency[currency].map((minor) => Math.round(minor / 10 ** digits));\nconst symbol = new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency').value;\nconst prefix = symbol.length > 1 ? symbol + ' ' : symbol;\n\nconst MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\nconst labels = values.map((_, i) => {\n  const d = new Date((from + i * WEEK) * 1000);\n  return MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate();\n});\n\nconst last = values.at(-1);\nconst previous = values.at(-2);\nconst money = (n) => prefix + n.toLocaleString('en');\nconst change = previous > 0 ? Math.round(((last - previous) / previous) * 1000) / 10 : null;\nconst trend = change === null ? 'there was no revenue the week before' : change === 0 ? 'unchanged on the week before' : (change > 0 ? 'up ' : 'down ') + Math.abs(change) + '% on the week before';\nconst fallback = chartTitle + ': ' + money(last) + (change === null ? '' : ' (' + (change > 0 ? '+' : '') + change + '%)');\nconst alt = chartTitle + ' was ' + money(last) + ' in the week of ' + labels.at(-1) + ', ' + trend + '. Last ' + weeks + ' weeks of paid Stripe invoices.';\n\nconst chart = {\n  type: 'line',\n  data: { labels, datasets: [{ label: 'Revenue', data: values }] },\n  options: { plugins: { title: { display: true, text: chartTitle }, subtitle: { display: true, text: 'Paid invoices, last ' + weeks + ' weeks' }, chartpng: { preset: 'kpi', previous, prefix, source: 'Stripe, paid invoices' } } },\n};\nconst imageUrl = 'https://chartpng.dev/chart?c=' + encodeURIComponent(JSON.stringify(chart)) + '&w=800&h=400&dpr=2';\n// Slack refuses an image block whose URL is longer than 3000 characters.\nif (imageUrl.length > 3000) throw new Error('The chart URL is longer than 3000 characters.');\n\nconst note = 'Approximate: the sum of paid Stripe invoices by week (UTC, Monday to Sunday), tax included. No proration, refunds or churn.' + (skipped ? ' ' + skipped + ' invoice(s) in other currencies left out.' : '');\nconst blocks = [\n  { type: 'header', text: { type: 'plain_text', text: chartTitle } },\n  { type: 'image', image_url: imageUrl, alt_text: alt },\n  { type: 'context', elements: [{ type: 'mrkdwn', text: note }] },\n];\nreturn [{ json: { imageUrl, fallback, alt, blocks } }];"
+        "jsCode": "// Sums paid Stripe invoices by week (UTC, Monday to Sunday) in one currency, in total and by billing reason.\n// Approximation: amount_paid by the week the invoice was created, tax included. No proration, refunds or churn. It is not MRR.\nconst { from, weeks } = $('Date range').first().json;\nconst WEEK = 7 * 86400;\nconst pages = $input.all().map((item) => item.json);\nif (pages.some((page) => !Array.isArray(page.data))) throw new Error('Stripe did not return a list of invoices. Check the Stripe credential.');\nif (pages.at(-1)?.has_more) throw new Error('More than 2000 paid invoices in ' + weeks + ' weeks: the figure would be wrong. Lower weeks in Settings.');\nconst invoices = pages.flatMap((page) => page.data).filter((inv) => inv.status === 'paid' && inv.created >= from && inv.created < from + weeks * WEEK);\n// No invoices is not an error: the next node posts a short message instead of a chart.\nif (invoices.length === 0) return [{ json: { hasInvoices: false, weeks } }];\n\n// One currency per report: the one with the most money. Invoices in others are counted and left out.\nconst zeros = () => new Array(weeks).fill(0);\nconst byCurrency = {};\nfor (const inv of invoices) (byCurrency[inv.currency] ??= zeros())[Math.floor((inv.created - from) / WEEK)] += inv.amount_paid;\nconst sum = (rows) => rows.reduce((a, b) => a + b, 0);\nconst currency = Object.keys(byCurrency).sort((a, b) => sum(byCurrency[b]) - sum(byCurrency[a]))[0];\nconst skipped = invoices.filter((inv) => inv.currency !== currency).length;\n\n// Where the money came from, by Stripe's billing_reason.\nconst REASONS = { subscription_create: 'new', subscription_cycle: 'renewal', subscription_update: 'change' };\nconst mixMinor = { new: zeros(), renewal: zeros(), change: zeros(), other: zeros() };\nfor (const inv of invoices.filter((i) => i.currency === currency)) {\n  mixMinor[REASONS[inv.billing_reason] ?? 'other'][Math.floor((inv.created - from) / WEEK)] += inv.amount_paid;\n}\n\n// Stripe amounts are in the currency's minor unit. ISK and UGX are zero-decimal but Stripe\n// still sends them with two decimals.\nconst digits = ['isk', 'ugx'].includes(currency) ? 2 : new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;\nconst major = (minor) => Math.round(minor / 10 ** digits);\nconst values = byCurrency[currency].map(major);\nconst mix = Object.fromEntries(Object.entries(mixMinor).map(([key, rows]) => [key, rows.map(major)]));\nconst symbol = new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency').value;\nconst prefix = symbol.length > 1 ? symbol + ' ' : symbol;\n\nconst MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\nconst labels = values.map((_, i) => {\n  const d = new Date((from + i * WEEK) * 1000);\n  return MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate();\n});\nconst last = values.at(-1);\nconst previous = values.at(-2);\nconst change = previous > 0 ? Math.round(((last - previous) / previous) * 1000) / 10 : null;\nreturn [{ json: { hasInvoices: true, weeks, currency, prefix, labels, values, mix, last, previous, change, skipped } }];"
       },
-      "id": "stripe-build",
-      "name": "Build chart URL",
+      "id": "stripe-sum",
+      "name": "Sum by week",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         980,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "stripe-any-cond",
+              "leftValue": "={{ $json.hasInvoices }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "stripe-any",
+      "name": "Any paid invoices?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
         320
       ]
     },
@@ -241,19 +319,174 @@
           "value": "={{ $('Settings').first().json.slackChannelId }}",
           "mode": "id"
         },
+        "text": "={{ $('Settings').first().json.chartTitle + ': no paid Stripe invoices in the last ' + $json.weeks + ' weeks, so there is no chart this week.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "stripe-none",
+      "name": "Post: no invoices",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        540
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Builds the two ChartPNG image URLs, the Slack blocks, a text-only version and the drop alert.\nconst { chartTitle, alertDropPercent } = $('Settings').first().json;\nif (typeof alertDropPercent !== 'number' || !(alertDropPercent >= 0)) throw new Error('Set alertDropPercent in Settings to a number, 0 to turn the alert off.');\nconst { weeks, prefix, labels, values, mix, last, previous, change, skipped } = $input.first().json;\nconst money = (n) => prefix + n.toLocaleString('en');\nconst trend = change === null ? 'there was no revenue the week before' : change === 0 ? 'unchanged on the week before' : (change > 0 ? 'up ' : 'down ') + Math.abs(change) + '% on the week before';\nconst fallback = chartTitle + ': ' + money(last) + (change === null ? '' : ' (' + (change > 0 ? '+' : '') + change + '%)');\nconst alt = chartTitle + ' was ' + money(last) + ' in the week of ' + labels.at(-1) + ', ' + trend + '. Last ' + weeks + ' weeks of paid Stripe invoices.';\nconst toUrl = (chart) => {\n  const url = 'https://chartpng.dev/chart?c=' + encodeURIComponent(JSON.stringify(chart)) + '&w=800&h=400&dpr=2';\n  // Slack refuses an image block whose URL is longer than 3000 characters.\n  if (url.length > 3000) throw new Error('A chart URL is longer than 3000 characters. Lower weeks in Settings.');\n  return url;\n};\n\n// 1. KPI card: last week, the change and a sparkline.\nconst imageUrl = toUrl({\n  type: 'line',\n  data: { labels, datasets: [{ label: 'Revenue', data: values }] },\n  options: { plugins: { title: { display: true, text: chartTitle }, subtitle: { display: true, text: 'Paid invoices, last ' + weeks + ' weeks' }, chartpng: { preset: 'kpi', previous, prefix, source: 'Stripe, paid invoices' } } },\n});\n\n// 2. Stacked bars by billing reason. Reasons with no money in the window are left out. No value\n// labels: on a stack each would show its own segment, not the week's total.\nconst MIX = [['new', 'New subscriptions'], ['renewal', 'Renewals'], ['change', 'Plan changes'], ['other', 'One-off and other']];\nconst parts = MIX.filter(([key]) => mix[key].some((v) => v > 0));\nconst mixUrl = toUrl({\n  type: 'bar',\n  data: { labels, datasets: parts.map(([key, label]) => ({ label, data: mix[key] })) },\n  options: { scales: { x: { stacked: true }, y: { stacked: true } }, plugins: { title: { display: true, text: 'Where it came from' }, subtitle: { display: true, text: 'Paid invoices by billing reason' }, chartpng: { values: false, source: 'Stripe, paid invoices' } } },\n});\nconst lastWeek = parts.filter(([key]) => mix[key].at(-1) > 0).map(([key, label]) => label + ' ' + money(mix[key].at(-1)));\nconst breakdown = lastWeek.length ? lastWeek.join(', ') : 'nothing';\nconst mixAlt = 'Stacked bars of weekly revenue by billing reason, last ' + weeks + ' weeks. Week of ' + labels.at(-1) + ': ' + breakdown + '.';\n\nconst note = 'Approximate: the sum of paid Stripe invoices by week (UTC, Monday to Sunday), tax included. No proration, refunds or churn.' + (skipped ? ' ' + skipped + ' invoice(s) in other currencies left out.' : '');\nconst blocks = [\n  { type: 'header', text: { type: 'plain_text', text: chartTitle } },\n  { type: 'image', image_url: imageUrl, alt_text: alt },\n  { type: 'image', image_url: mixUrl, alt_text: mixAlt },\n  { type: 'context', elements: [{ type: 'mrkdwn', text: note }] },\n];\n// Posted instead of the blocks when the chart image cannot be drawn.\nconst textReport = '*' + chartTitle + '*\\nWeek of ' + labels.at(-1) + ': ' + money(last) + ', ' + trend + '.\\nBy billing reason: ' + breakdown + '.\\n_The chart could not be drawn this week, so this report is text only._\\n' + note;\nconst dropped = alertDropPercent > 0 && change !== null && change <= -alertDropPercent;\nconst alertText = '<!here> ' + chartTitle + ' fell ' + Math.abs(change ?? 0) + '% last week: ' + money(last) + ' against ' + money(previous ?? 0) + ' the week before.';\nreturn [{ json: { imageUrl, mixUrl, fallback, alt, mixAlt, blocks, textReport, dropped, alertText } }];"
+      },
+      "id": "stripe-build",
+      "name": "Build charts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.imageUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "stripe-check",
+      "name": "Check the chart",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        320
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json.slackChannelId }}",
+          "mode": "id"
+        },
         "messageType": "block",
-        "blocksUi": "={{ JSON.stringify({ blocks: $json.blocks }) }}",
-        "text": "={{ $json.fallback }}",
+        "blocksUi": "={{ JSON.stringify({ blocks: $('Build charts').first().json.blocks }) }}",
+        "text": "={{ $('Build charts').first().json.fallback }}",
         "otherOptions": {
           "includeLinkToWorkflow": false
         }
       },
       "id": "stripe-slack",
-      "name": "Post to Slack",
+      "name": "Post report",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        1240,
+        1920,
+        260
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json.slackChannelId }}",
+          "mode": "id"
+        },
+        "text": "={{ $('Build charts').first().json.textReport }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "stripe-text",
+      "name": "Post text-only report",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        480
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "stripe-drop-cond",
+              "leftValue": "={{ $('Build charts').first().json.dropped }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "stripe-drop",
+      "name": "Revenue dropped?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2180,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json.slackChannelId }}",
+          "mode": "id"
+        },
+        "text": "={{ $('Build charts').first().json.alertText }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "stripe-alert",
+      "name": "Alert the channel",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
         320
       ],
       "credentials": {
@@ -302,22 +535,103 @@
       "main": [
         [
           {
-            "node": "Build chart URL",
+            "node": "Sum by week",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Build chart URL": {
+    "Sum by week": {
       "main": [
         [
           {
-            "node": "Post to Slack",
+            "node": "Any paid invoices?",
             "type": "main",
             "index": 0
           }
         ]
+      ]
+    },
+    "Any paid invoices?": {
+      "main": [
+        [
+          {
+            "node": "Build charts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post: no invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build charts": {
+      "main": [
+        [
+          {
+            "node": "Check the chart",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the chart": {
+      "main": [
+        [
+          {
+            "node": "Post report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post text-only report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post report": {
+      "main": [
+        [
+          {
+            "node": "Revenue dropped?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post text-only report": {
+      "main": [
+        [
+          {
+            "node": "Revenue dropped?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revenue dropped?": {
+      "main": [
+        [
+          {
+            "node": "Alert the channel",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   },
