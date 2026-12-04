@@ -4,6 +4,7 @@
 import type { ChartConfiguration, Plugin, ScriptableContext } from 'chart.js';
 import { RenderError } from './errors.ts';
 import type { ChartConfig } from './render.ts';
+import { activeBrand, FONT_EXT, FONT_FAMILY, FONT_STACK, fontStack } from './brand.ts';
 
 // Blue and orange first: they stay apart for colour-blind readers.
 export const PALETTE = ['#1f5fad', '#e0712c', '#13896f', '#c99a2e', '#5d6b7a', '#c4456a', '#4ba3d9', '#7c8f3a'];
@@ -72,10 +73,9 @@ export function resolvePalette(settings: Record<string, unknown>, background: st
 // Registered in render.ts from src/fonts/plex.ts; weights 400 and 600 only. Skia
 // takes one face per family and weight, so the latin-ext glyphs (Ł ž ş ő) live under
 // a second family and every font string lists both: the stack falls through per glyph.
-export const FONT_FAMILY = 'IBM Plex Sans';
-export const FONT_EXT = 'IBM Plex Sans Ext';
-export const FONT_STACK = `"${FONT_FAMILY}", "${FONT_EXT}"`;
-const font = (size: number, weight?: string) => ({ family: FONT_STACK, size, ...(weight && { weight }) });
+// A brand may put its own family first (see brand.ts); the bundled fonts stay behind it.
+export { FONT_EXT, FONT_FAMILY, FONT_STACK };
+const font = (size: number, weight?: string) => ({ family: fontStack(), size, ...(weight && { weight }) });
 
 const LIGHT = { ink: '#15161a', muted: '#5b5d63', grid: '#e7e4dc', axis: '#c9c5ba', label: '#ffffff' };
 const DARK = { ink: '#ecebe6', muted: '#a2a39d', grid: '#2c2e33', axis: '#45484e', label: '#111215' };
@@ -108,7 +108,20 @@ export function isDark(background: string): boolean {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45;
 }
 
-export const inkFor = (background: string): Ink => (isDark(background) ? DARK : LIGHT);
+// The ink for a background: the theme's, with the brand's colours over it while a branded chart is drawn.
+// The category axis line takes the brand's grid colour; the border between slices, its plot colour.
+export function inkFor(background: string): Ink {
+  const ink = isDark(background) ? DARK : LIGHT;
+  const brand = activeBrand();
+  if (!brand) return ink;
+  return {
+    ink: brand.text ?? ink.ink,
+    muted: brand.muted ?? ink.muted,
+    grid: brand.grid ?? ink.grid,
+    axis: brand.grid ?? ink.axis,
+    label: brand.plot ?? ink.label,
+  };
+}
 export const chipFor = (background: string) => (isDark(background) ? CHIP_DARK : CHIP_LIGHT);
 
 const isObject = (v: unknown): v is Options => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -234,7 +247,7 @@ export const valuesPlugin: Plugin = {
     const type = (chart.config as { type?: string }).type;
     const format = (n: unknown) => (typeof n === 'number' ? n.toLocaleString('en') : '');
     ctx.save();
-    ctx.font = `600 11px ${FONT_STACK}`;
+    ctx.font = `600 11px ${fontStack()}`;
     ctx.fillStyle = opts.color ?? LIGHT.muted;
     if (type === 'bar') {
       const horizontal = chart.options.indexAxis === 'y';
@@ -269,7 +282,7 @@ export const valuesPlugin: Plugin = {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = opts.strong ?? LIGHT.ink;
-      ctx.font = `600 22px ${FONT_STACK}`;
+      ctx.font = `600 22px ${fontStack()}`;
       ctx.fillText(format(total), x, y);
     }
     ctx.restore();

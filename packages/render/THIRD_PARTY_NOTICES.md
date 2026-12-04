@@ -3,12 +3,16 @@
 @chartpng/render is MIT licensed (see LICENSE). This file lists the licence of what the package
 contains and of what it depends on. The texts were copied from the licence files in the installed
 packages (chart.js 4.6.1, @kurkle/color 0.3.4, @napi-rs/canvas 1.0.13 and its darwin-arm64 binary
-package) and from the font licence kept in this repository at src/fonts/OFL.txt, on 17 November 2026.
+package) and from the font licence kept in this repository at src/fonts/OFL.txt, on 17 November 2026;
+the two Chart.js plugins (chartjs-plugin-datalabels 2.2.0 and chartjs-plugin-annotation 3.1.0) were
+added on 4 December 2026, with the texts of their installed LICENSE.md files.
 
 | Component | Version | Licence | How it reaches you |
 |---|---|---|---|
 | IBM Plex Sans (latin and latin-ext, weights 400 and 600) | from @fontsource/ibm-plex-sans 5.3.0 | SIL Open Font License 1.1 | Embedded as base64 in dist/src/fonts/plex.js: redistributed |
 | chart.js | 4.6.1 | MIT | npm dependency |
+| chartjs-plugin-datalabels | 2.2.0 | MIT | npm dependency |
+| chartjs-plugin-annotation | 3.1.0 | MIT | npm dependency |
 | @kurkle/color | 0.3.4 | MIT | dependency of chart.js |
 | @napi-rs/canvas | 1.0.13 | MIT | npm dependency |
 | @napi-rs/canvas-* (one native binary per platform) | 1.0.13 | MIT (checked for darwin-arm64 only) | optional dependencies of @napi-rs/canvas |
@@ -125,6 +129,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 The MIT License (MIT)
 
 Copyright (c) 2014-2024 Chart.js Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+## chartjs-plugin-datalabels
+
+```
+The MIT License (MIT)
+
+Copyright (c) 2017-2021 chartjs-plugin-datalabels contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+## chartjs-plugin-annotation
+
+```
+The MIT License (MIT)
+
+Copyright (c) 2016-2021 chartjs-plugin-annotation Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 

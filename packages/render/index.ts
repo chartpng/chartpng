@@ -6,12 +6,34 @@ import type { ChartConfig } from '../../src/lib/render.ts';
 import { FIX_CODES, repairConfig } from '../../src/lib/repair.ts';
 import type { FixCode } from '../../src/lib/repair.ts';
 import { OUTPUT_PRESET_NAMES, PRESET_NAMES } from '../../src/lib/presets.ts';
+import { allowFamily, availableFamilies, checkRegistrable } from '../../src/lib/brand.ts';
+import type { Brand } from '../../src/lib/brand.ts';
 import { THEME_NAMES } from '../../src/lib/theme.ts';
+import { GlobalFonts } from '@napi-rs/canvas';
 import { parseTable, TABLE_CHART_TYPES, TABLE_MAX_ROWS, tableChartUrl } from '../../src/lib/table-chart.ts';
 import type { TableChartType } from '../../src/lib/table-chart.ts';
 
 export { FIX_CODES, LIMITS, OUTPUT_PRESET_NAMES, PRESET_NAMES, RenderError, THEME_NAMES, TABLE_MAX_ROWS };
-export type { ChartConfig, FixCode, TableChartType };
+export type { Brand, ChartConfig, FixCode, TableChartType };
+
+/**
+ * Registers a font for this process, so a config can name its family in
+ * options.plugins.chartpng.brand.font. Call it from your own code, once per font file (one call
+ * per weight: a regular and a semibold of the same family share the name). A config can never
+ * register a font, and can only name a family registered here or the bundled IBM Plex Sans.
+ * `source` is an absolute path to a .ttf, .otf, .woff or .woff2 file, or the file's bytes.
+ * Throws RenderError with code 'bad_font' when the name is not valid, is a bundled family, or
+ * the file is not a font.
+ */
+export function registerFont(source: string | Uint8Array, family: string): void {
+  checkRegistrable(family);
+  const loaded = typeof source === 'string' ? GlobalFonts.registerFromPath(source, family) : GlobalFonts.register(Buffer.from(source), family);
+  if (!loaded) throw new RenderError(`could not read ${typeof source === 'string' ? JSON.stringify(source.slice(0, 80)) : 'the given bytes'} as a font file`, 'bad_font');
+  allowFamily(family);
+}
+
+/** The font families a brand may name in this process: IBM Plex Sans and the ones registerFont added. */
+export const fontFamilies = (): string[] => availableFamilies();
 
 /** The chart types a table can be drawn as. */
 export const TABLE_TYPES: TableChartType[] = TABLE_CHART_TYPES.map((t) => t.id);

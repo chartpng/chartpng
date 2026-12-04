@@ -7,13 +7,18 @@ import type { ChartConfiguration, ChartType, Plugin } from 'chart.js';
 import { addRoundedRectPath } from 'chart.js/helpers';
 import { repairConfig } from './repair.ts';
 import { chipFor, FONT_EXT, FONT_FAMILY, FONT_STACK, inkFor, valuesPlugin } from './theme.ts';
+import { fontStack, readBrand, withBrand } from './brand.ts';
+import type { Brand } from './brand.ts';
 import { applyPreset, presetPlugin } from './presets.ts';
 import type { OutputPresetName } from './presets.ts';
 import { checkStyle, floorFonts, isOpaque, OUTPUT_DEFAULTS, OUTPUT_MIN_FONT, outputPreset, styleFields, withStyle } from './style.ts';
 import type { StyleFields } from './style.ts';
+import { checkAnnotations, checkTickLabels, datasetLabels, LABEL_LIMITS, pluginAnnotation, pluginDatalabels, registerLabelPlugins, tickLabelMap } from './labels.ts';
 import { PLEX_EXT_WOFF2_BASE64, PLEX_LATIN_WOFF2_BASE64 } from '../fonts/plex.ts';
 
 Chart.register(...registerables);
+// Per-point labels and annotations: registered for every chart, drawing nothing until a config asks.
+registerLabelPlugins();
 
 // Serverless hosts ship no system fonts, so the font travels in the bundle.
 for (const font of PLEX_LATIN_WOFF2_BASE64) GlobalFonts.register(Buffer.from(font, 'base64'), FONT_FAMILY);
@@ -31,6 +36,11 @@ export const LIMITS = {
   maxTicks: 100,
   // Chart.js merges options recursively; very deep objects overflow the stack.
   maxDepth: 16,
+  // Text on the chart (src/lib/labels.ts): annotations on one chart, entries of one ticks.labels,
+  // and label sets of one dataset's datalabels.
+  maxAnnotations: LABEL_LIMITS.maxAnnotations,
+  maxTickLabels: LABEL_LIMITS.maxTickLabels,
+  maxLabelSets: LABEL_LIMITS.maxLabelSets,
   // The free plan's ceiling for w × h × dpr²: 2000 × 2000 at dpr 1. Paid keys get the full 16 MP.
   freeMaxPixels: 4_000_000,
   // A POST body: a 16 KB config plus room for the other fields.
@@ -111,12 +121,15 @@ function checkConfig(value: unknown, depth = 0): void {
         const n = (child as Record<string, unknown>)[limit];
         if (n != null && !(Number(n) <= LIMITS.maxTicks)) throw new RenderError(`ticks.${limit} must be at most ${LIMITS.maxTicks}`, 'ticks');
       }
+      checkTickLabels(child as Record<string, unknown>);
     }
     checkConfig(child, depth + 1);
   }
 }
 
 const isObject = (value: unknown): value is Record<string, any> => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const brandSettings = (config: ChartConfig): unknown => (isObject(config.options) && isObject(config.options.plugins) ? config.options.plugins.chartpng : undefined);
 
 // Chart.js crashes while reading these options when they are not objects, which
 // would only surface as a generic draw_failed. This names the path instead.
@@ -235,10 +248,12 @@ export function parseRequest({ c, w, h, bkg, dpr, theme, palette, preset }: Reco
   if (!CHART_TYPES.has(config.type as string)) throw new RenderError(`type must be one of: ${[...CHART_TYPES].join(', ')}`, 'bad_type');
   if (!config.data || typeof config.data !== 'object') throw new RenderError('chart config needs a data object', 'no_data');
   checkConfig(config);
+  checkAnnotations(config.options);
 
   // An output preset (email, slack) fills in what the request left out; what it sent wins.
   const style = styleFields({ theme, palette, preset });
   checkStyle(style);
+  readBrand(brandSettings(config as ChartConfig));
   const output = outputPreset(config as ChartConfig, style);
   const given = output ? OUTPUT_DEFAULTS[output] : undefined;
 
@@ -320,6 +335,7 @@ function limitDataset(dataset: unknown, options: Record<string, any>, chartType:
   const type = typeof dataset.type === 'string' ? dataset.type : chartType;
   const parsing = effectiveParsing([dataset.parsing, isObject(options.datasets) ? options.datasets[type]?.parsing : undefined, options.parsing]);
   const limited = limitTree(dataset, bound, ['data']);
+  if ('datalabels' in limited) limited.datalabels = datasetLabels(limited.datalabels, bound);
   if (parsing === false) limited.parsing = false;
   else if (parsing && Array.isArray(dataset.data)) {
     limited.parsing = Object.fromEntries(Object.keys(parsing).map((field) => [field, PARSING_ALIASES[field]]));
@@ -336,15 +352,15 @@ function limitDataset(dataset: unknown, options: Record<string, any>, chartType:
 // The bound is the canvas diagonal: a circle that big around any point already covers the
 // canvas, so a larger radius draws the same pixels at a higher cost and no ordinary chart has
 // one. It only trims the per-element cost; the total is bounded by the draw budget below.
-function limitOptions(options: Record<string, any>, datasets: unknown, chartType: string, width: number, height: number): { options: Record<string, any>; datasets?: unknown[] } {
+function limitOptions(options: Record<string, any>, datasets: unknown, chartType: string, width: number, height: number): { options: Record<string, any>; datasets?: unknown[]; scaleNames: Map<string, string> } {
   const bound = Math.hypot(width, height);
   const limited = {
     options: limitTree(options, bound, ['plugins']),
     datasets: Array.isArray(datasets) ? datasets.map((dataset) => limitDataset(dataset, options, chartType, bound)) : undefined,
   };
-  renameScales(limited.options, limited.datasets);
+  const scaleNames = renameScales(limited.options, limited.datasets);
   limitNumberFormats(limited.options);
-  return limited;
+  return { ...limited, scaleNames };
 }
 
 // Chart.js keeps one Intl.NumberFormat per locale + JSON of its options for the life of the
@@ -370,16 +386,38 @@ function limitNumberFormats(options: Record<string, any>): void {
   }
   if (!isObject(options.scales)) return;
   for (const scale of Object.values(options.scales)) {
-    if (!isObject(scale) || !isObject(scale.ticks) || !('format' in scale.ticks)) continue;
-    const { format, ...ticks } = scale.ticks;
-    if (ticks.callback === undefined && isObject(format)) ticks.callback = tickLabels(options.locale, format);
+    if (!isObject(scale) || !isObject(scale.ticks) || !('format' in scale.ticks || 'labels' in scale.ticks)) continue;
+    const { format, labels, ...ticks } = scale.ticks;
+    if (isObject(labels)) {
+      // ticks.labels: the ticks are exactly these values, with this text, and none is skipped.
+      const map = tickLabelMap(labels);
+      ticks.callback = tickLabels(options.locale, {}, map);
+      ticks.autoSkip = false;
+      scale.afterBuildTicks = tickPositions(map);
+    } else if (ticks.callback === undefined && isObject(format)) ticks.callback = tickLabels(options.locale, format);
     scale.ticks = ticks;
   }
 }
 
 // Chart.js 4's formatters.numeric and formatters.logarithmic, with the caller's format applied
 // last as Chart.js applies it, and the Intl.NumberFormat objects held by this render.
-function tickLabels(locale: string | undefined, format: Record<string, unknown>) {
+// ticks.labels: a linear or logarithmic scale shows a tick at each value of the map that lies on
+// the axis (a logarithmic one only above 0), and nothing else. A value off the axis is not drawn:
+// set min and max to bring it in. Any other scale type is refused.
+function tickPositions(labels: Map<number, string>) {
+  return (scale: { type: string; min: number; max: number; ticks: { value: number }[] }): void => {
+    if (scale.type !== 'linear' && scale.type !== 'logarithmic') {
+      throw new RenderError(`ticks.labels needs a linear or logarithmic scale, and this one is ${scale.type}`, 'tick_labels');
+    }
+    const slack = (scale.max - scale.min) * 1e-9;
+    scale.ticks = [...labels.keys()]
+      .filter((value) => value >= scale.min - slack && value <= scale.max + slack && (scale.type === 'linear' || value > 0))
+      .map((value) => ({ value }));
+  };
+}
+
+function tickLabels(locale: string | undefined, format: Record<string, unknown>, labels?: Map<number, string>) {
+  if (labels) return (value: number): string => labels.get(value) ?? '';
   const formatters = new Map<string, Intl.NumberFormat>();
   const number = (value: number, options: Record<string, unknown>): string => {
     const key = JSON.stringify(options);
@@ -436,12 +474,12 @@ function axisOf(id: string, scale: Record<string, any>): string | undefined {
 // Works on the copies limitOptions made, so the request itself is not changed.
 const AXIS_FIELDS = ['xAxisID', 'yAxisID', 'rAxisID'];
 
-function renameScales(options: Record<string, any>, datasets: unknown[] | undefined): void {
+function renameScales(options: Record<string, any>, datasets: unknown[] | undefined): Map<string, string> {
   const declared = isObject(options.scales) ? Object.keys(options.scales) : [];
   // A dataset can name a scale the options never declare; Chart.js then makes it, under that id.
   const referenced = (datasets ?? []).flatMap((dataset) => (isObject(dataset) ? AXIS_FIELDS.map((field) => dataset[field]) : [])).filter((id): id is string => typeof id === 'string');
   const ids = [...new Set([...declared, ...referenced])];
-  if (ids.every((id) => KEPT_SCALE_IDS.has(id))) return;
+  if (ids.every((id) => KEPT_SCALE_IDS.has(id))) return new Map();
   if (ids.length > MAX_SCALES) throw new RenderError(`a chart takes at most ${MAX_SCALES} scales`, 'bad_option');
   const names = new Map<string, string>();
   let next = 0;
@@ -463,6 +501,7 @@ function renameScales(options: Record<string, any>, datasets: unknown[] | undefi
       if (typeof id === 'string') dataset[field] = names.get(id);
     }
   }
+  return names;
 }
 
 const backgroundPlugin: Plugin = {
@@ -476,11 +515,26 @@ const backgroundPlugin: Plugin = {
   },
 };
 
+// The brand's plot colour: the chart area only, drawn before the scales so the grid stays on top of it.
+const plotPlugin: Plugin = {
+  id: 'chartpngPlot',
+  beforeDraw(chart, _args, { color }: { color?: string }) {
+    const { ctx, chartArea } = chart;
+    if (!color || !chartArea) return;
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.fillRect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
+    ctx.restore();
+  },
+};
+
 // The strip under the chart: the source line on the left, the watermark chip on the right.
 interface FooterOptions {
   background: string;
   watermark?: string;
   source?: string;
+  // The brand's mark, drawn left of the watermark (or at the right edge when there is none).
+  mark?: { text: string; color?: string };
   // The watermark's type size when an output preset raises it from 10.5 px.
   chipSize?: number;
 }
@@ -521,8 +575,8 @@ function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 
 const footerPlugin: Plugin = {
   id: 'chartpngFooter',
-  afterDraw(chart, _args, { background, watermark, source, chipSize = 10.5 }: FooterOptions) {
-    if (!watermark && !source) return;
+  afterDraw(chart, _args, { background, watermark, source, mark, chipSize = 10.5 }: FooterOptions) {
+    if (!watermark && !source && !mark) return;
     const { ctx, width, height } = chart;
     const { margin, gap, radius } = FOOTER;
     const middle = height - margin - FOOTER.height / 2;
@@ -531,12 +585,12 @@ const footerPlugin: Plugin = {
     if (watermark) {
       // On its own opaque chip, so no background colour can hide it.
       const chip = chipFor(background);
-      ctx.font = `600 ${chipSize}px ${FONT_STACK}`;
+      ctx.font = `600 ${chipSize}px ${fontStack()}`;
       const padding = 12;
       const textWidth = ctx.measureText(watermark).width;
       // On a very narrow image the chip would run off the left edge: shrink the type to fit between the margins.
       const room = Math.max(width - 2 * margin - padding, 1);
-      if (textWidth > room) ctx.font = `600 ${(chipSize * room) / textWidth}px ${FONT_STACK}`;
+      if (textWidth > room) ctx.font = `600 ${(chipSize * room) / textWidth}px ${fontStack()}`;
       const chipWidth = Math.ceil(Math.min(textWidth, room)) + padding;
       const x = width - margin - chipWidth;
       ctx.beginPath();
@@ -552,8 +606,22 @@ const footerPlugin: Plugin = {
       ctx.fillText(watermark, x + chipWidth / 2, middle + 0.5);
       right = x - gap;
     }
+    if (mark) {
+      // The watermark keeps its place at the right edge; the mark takes what is left of it, and is
+      // cut (never moved over the chip) when that is not enough. The source line gives way to it.
+      ctx.font = `600 ${Math.max(chipSize, 11)}px ${fontStack()}`;
+      const room = right - margin;
+      const shown = ellipsize(ctx, mark.text, room);
+      if (shown) {
+        ctx.fillStyle = mark.color ?? inkFor(background).ink;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(shown, right, middle + 0.5);
+        right -= ctx.measureText(shown).width + gap;
+      }
+    }
     if (source) {
-      ctx.font = `11px ${FONT_STACK}`;
+      ctx.font = `11px ${fontStack()}`;
       ctx.fillStyle = inkFor(background).muted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -766,7 +834,12 @@ function buildChart(request: RenderRequest, { watermark }: { watermark?: string 
   return layOut(request, { watermark, compact: true });
 }
 
-function layOut({ config: sent, width, height, background, dpr, style, output }: RenderRequest, { watermark, compact }: { watermark?: string; compact: boolean }): { canvas: Canvas; chart: Chart } {
+function layOut(request: RenderRequest, options: { watermark?: string; compact: boolean }): { canvas: Canvas; chart: Chart } {
+  const brand = readBrand(brandSettings(request.style ? withStyle(request.config, request.style) : request.config));
+  return withBrand(brand, () => layOutBranded(request, options, brand), (stack) => { Chart.defaults.font.family = stack; });
+}
+
+function layOutBranded({ config: sent, width, height, background, dpr, style, output }: RenderRequest, { watermark, compact }: { watermark?: string; compact: boolean }, brand: Brand | undefined): { canvas: Canvas; chart: Chart } {
   // Logical size; Chart.js multiplies it by devicePixelRatio itself.
   const canvas = createCanvas(width, height);
   // theme=, palette= and preset= fill in what the config did not set.
@@ -777,10 +850,12 @@ function layOut({ config: sent, width, height, background, dpr, style, output }:
   // An output preset keeps all type at 11 px or more, unless the config turned the theme off.
   const floored = output && config.options?.plugins?.chartpng?.theme !== false ? floorFonts(limited.options) : limited.options;
   const options = compact ? compactOptions(floored, config.type as string, width, height) : floored;
+  const bound = Math.hypot(width, height);
+  const userPlugins = isObject(options.plugins) ? options.plugins : {};
   const source = sourceLine(config);
   const layout = { padding: 8, ...options.layout };
   // Reserve a strip under the chart so the watermark and the source never cover axis labels.
-  if (watermark || source) layout.padding = reserveFooter(layout.padding);
+  if (watermark || source || brand?.mark) layout.padding = reserveFooter(layout.padding);
   // @napi-rs/canvas implements the 2D context Chart.js expects, under its own type.
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
   const chart = drawChart(ctx, {
@@ -793,15 +868,19 @@ function layOut({ config: sent, width, height, background, dpr, style, output }:
       animation: false,
       devicePixelRatio: dpr,
       plugins: {
-        ...(isObject(options.plugins) ? options.plugins : {}),
+        ...userPlugins,
+        // The engine's look under the config's: off until asked, the font and ink of the chart.
+        datalabels: pluginDatalabels(userPlugins.datalabels, background, bound),
+        ...(userPlugins.annotation !== undefined && { annotation: pluginAnnotation(userPlugins.annotation, bound, limited.scaleNames) }),
         // Pinned after the spread: Chart.js skips a plugin whose option is false, so a
         // request must not be able to name any of these. The guard has no options of its own.
         background: { color: background },
-        chartpngFooter: { background, watermark, source, chipSize: output ? OUTPUT_MIN_FONT : undefined },
+        chartpngFooter: { background, watermark, source, mark: brand?.mark, chipSize: output ? OUTPUT_MIN_FONT : undefined },
+        chartpngPlot: { color: brand?.plot },
         chartpngRangeGuard: {},
       },
     },
-    plugins: [rangeGuardPlugin, backgroundPlugin, valuesPlugin, presetPlugin, footerPlugin],
+    plugins: [rangeGuardPlugin, backgroundPlugin, plotPlugin, valuesPlugin, presetPlugin, footerPlugin],
   } as ChartConfiguration, config.options, config.data);
   return { canvas, chart };
 }

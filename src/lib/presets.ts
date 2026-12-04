@@ -4,7 +4,8 @@
 // The presets are plain Chart.js options plus one plugin that draws numbers on the canvas.
 import type { Plugin } from 'chart.js';
 import { addRoundedRectPath } from 'chart.js/helpers';
-import { applyTheme, FONT_STACK, inkFor, isDark, resolvePalette, underlay } from './theme.ts';
+import { fontStack } from './brand.ts';
+import { applyTheme, inkFor, isDark, resolvePalette, underlay } from './theme.ts';
 import { RenderError } from './errors.ts';
 import type { ChartConfig } from './render.ts';
 
@@ -378,7 +379,7 @@ function drawKpi({ chart, opts, tone, ink }: Drawn): void {
   const room = chartArea.right - left;
   let y = KPI.top;
   if (opts.label) {
-    ctx.font = `13px ${FONT_STACK}`;
+    ctx.font = `13px ${fontStack()}`;
     ctx.fillStyle = ink.muted;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
@@ -386,7 +387,7 @@ function drawKpi({ chart, opts, tone, ink }: Drawn): void {
     y += KPI.label;
   }
   if (opts.sublabel) {
-    ctx.font = `12px ${FONT_STACK}`;
+    ctx.font = `12px ${fontStack()}`;
     ctx.fillStyle = ink.muted;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
@@ -394,12 +395,12 @@ function drawKpi({ chart, opts, tone, ink }: Drawn): void {
     y += KPI.sublabel;
   }
   const change = opts.change === undefined ? undefined : formatChange(opts.change);
-  ctx.font = `600 12px ${FONT_STACK}`;
+  ctx.font = `600 12px ${fontStack()}`;
   const chipWidth = change ? Math.ceil(ctx.measureText(change.text).width) + 16 : 0;
   // The number gives way before the chip does, down to a readable size.
   let size = KPI.size;
   const measure = () => {
-    ctx.font = `600 ${size}px ${FONT_STACK}`;
+    ctx.font = `600 ${size}px ${fontStack()}`;
     return ctx.measureText(opts.text ?? '').width;
   };
   while (size > 20 && measure() + (chipWidth ? KPI.chipGap + chipWidth : 0) > room) size -= 2;
@@ -418,7 +419,7 @@ function drawKpi({ chart, opts, tone, ink }: Drawn): void {
   addRoundedRectPath(ctx, { x, y: top, w: chipWidth, h: KPI.chipHeight, radius: { topLeft: radius, topRight: radius, bottomLeft: radius, bottomRight: radius } });
   ctx.fillStyle = chip.fill;
   ctx.fill();
-  ctx.font = `600 12px ${FONT_STACK}`;
+  ctx.font = `600 12px ${fontStack()}`;
   ctx.fillStyle = chip.text;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -431,7 +432,7 @@ function drawRanking({ chart, opts, ink }: Drawn): void {
   const visible = chart.data.datasets.map((_, i) => i).filter((i) => chart.isDatasetVisible(i));
   if (visible.length > 2 || (chart.data.labels?.length ?? 0) > 20) return;
   const horizontal = chart.options.indexAxis === 'y';
-  ctx.font = `600 12px ${FONT_STACK}`;
+  ctx.font = `600 12px ${fontStack()}`;
   for (const i of visible) {
     const dataset = chart.data.datasets[i];
     chart.getDatasetMeta(i).data.forEach((bar, j) => {
@@ -464,13 +465,13 @@ function drawFunnel({ chart, opts, ink }: Drawn): void {
     const share = j === 0 ? null : conversion(value, values[j - 1] ?? null);
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
-    ctx.font = `11px ${FONT_STACK}`;
+    ctx.font = `11px ${fontStack()}`;
     ctx.fillStyle = ink.muted;
     const shareText = share === null ? '' : formatShare(share);
     if (shareText) ctx.fillText(shareText, right, y);
     const room = right - left - (shareText ? ctx.measureText(shareText).width + 8 : 0);
     ctx.textAlign = 'left';
-    ctx.font = `600 12px ${FONT_STACK}`;
+    ctx.font = `600 12px ${fontStack()}`;
     ctx.fillStyle = ink.ink;
     ctx.fillText(fit(ctx, value === null ? '—' : figure(value, opts.prefix ?? '', opts.suffix ?? ''), room), left, y);
   });
@@ -493,14 +494,14 @@ function drawGauge({ chart, opts, ink }: Drawn): void {
   const sub = max === 100 && suffix === '%' ? `of ${goal}` : `${share} of ${goal}`;
   const room = innerRadius * 1.7;
   const subBaseline = y - 4;
-  ctx.font = `12px ${FONT_STACK}`;
+  ctx.font = `12px ${fontStack()}`;
   ctx.fillStyle = ink.muted;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillText(fit(ctx, sub, room), x, subBaseline);
   let size = Math.max(16, Math.min(48, (innerRadius * 0.9 - 26) / 0.7));
   const measure = () => {
-    ctx.font = `600 ${size}px ${FONT_STACK}`;
+    ctx.font = `600 ${size}px ${fontStack()}`;
     return ctx.measureText(full).width;
   };
   while (size > 14 && measure() > room) size -= 2;
@@ -517,7 +518,7 @@ function drawComparison({ chart, opts, tone }: Drawn): void {
   if (!current || !previous || !points.length) return;
   const type = (chart.config as { type?: string }).type;
   const changes = points.map((_, j) => variation(current.data[j], previous.data[j]));
-  ctx.font = `600 11px ${FONT_STACK}`;
+  ctx.font = `600 11px ${fontStack()}`;
 
   if (type === 'line') {
     const j = changes.findLastIndex((c) => c !== null);

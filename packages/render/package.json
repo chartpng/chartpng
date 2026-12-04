@@ -28,7 +28,9 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "1.0.13",
-    "chart.js": "4.6.1"
+    "chart.js": "4.6.1",
+    "chartjs-plugin-annotation": "3.1.0",
+    "chartjs-plugin-datalabels": "2.2.0"
   },
   "engines": { "node": ">=22" },
   "keywords": ["chart", "chart.js", "png", "image", "canvas", "server-side"],

@@ -34,8 +34,10 @@
     "../../src/lib/repair.ts",
     "../../src/lib/presets.ts",
     "../../src/lib/theme.ts",
+    "../../src/lib/brand.ts",
     "../../src/lib/style.ts",
     "../../src/lib/errors.ts",
+    "../../src/lib/labels.ts",
     "../../src/lib/table-chart.ts",
     "../../src/lib/maker.ts",
     "../../src/fonts/plex.ts"
