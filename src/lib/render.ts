@@ -537,6 +537,8 @@ interface FooterOptions {
   mark?: { text: string; color?: string };
   // The watermark's type size when an output preset raises it from 10.5 px.
   chipSize?: number;
+  // A brand lines the strip up with the plot: the source starts at the chart area's left, the mark and chip end at its right.
+  align?: boolean;
 }
 
 const FOOTER = { margin: 8, height: 14, gap: 8, radius: 3.5 };
@@ -575,13 +577,19 @@ function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 
 const footerPlugin: Plugin = {
   id: 'chartpngFooter',
-  afterDraw(chart, _args, { background, watermark, source, mark, chipSize = 10.5 }: FooterOptions) {
+  afterDraw(chart, _args, { background, watermark, source, mark, chipSize = 10.5, align }: FooterOptions) {
     if (!watermark && !source && !mark) return;
     const { ctx, width, height } = chart;
     const { margin, gap, radius } = FOOTER;
     const middle = height - margin - FOOTER.height / 2;
     ctx.save();
-    let right = width - margin;
+    // Aligned with the plot only when the chart area leaves room for the chip and sits inside the canvas margins;
+    // otherwise today's canvas margins.
+    const area = chart.chartArea;
+    const fits = (need: number) => !!align && !!area && area.left >= margin && area.right <= width - margin && area.right - area.left >= need;
+    let leftEdge = margin;
+    let rightEdge = width - margin;
+    let right = rightEdge;
     if (watermark) {
       // On its own opaque chip, so no background colour can hide it.
       const chip = chipFor(background);
@@ -592,7 +600,11 @@ const footerPlugin: Plugin = {
       const room = Math.max(width - 2 * margin - padding, 1);
       if (textWidth > room) ctx.font = `600 ${(chipSize * room) / textWidth}px ${fontStack()}`;
       const chipWidth = Math.ceil(Math.min(textWidth, room)) + padding;
-      const x = width - margin - chipWidth;
+      if (fits(chipWidth + gap + 24)) {
+        leftEdge = area.left;
+        rightEdge = area.right;
+      }
+      const x = rightEdge - chipWidth;
       ctx.beginPath();
       addRoundedRectPath(ctx, { x, y: height - margin - FOOTER.height, w: chipWidth, h: FOOTER.height, radius: { topLeft: radius, topRight: radius, bottomLeft: radius, bottomRight: radius } });
       ctx.fillStyle = chip.fill;
@@ -606,11 +618,16 @@ const footerPlugin: Plugin = {
       ctx.fillText(watermark, x + chipWidth / 2, middle + 0.5);
       right = x - gap;
     }
+    if (!watermark && fits(48)) {
+      leftEdge = area.left;
+      rightEdge = area.right;
+      right = rightEdge;
+    }
     if (mark) {
       // The watermark keeps its place at the right edge; the mark takes what is left of it, and is
       // cut (never moved over the chip) when that is not enough. The source line gives way to it.
       ctx.font = `600 ${Math.max(chipSize, 11)}px ${fontStack()}`;
-      const room = right - margin;
+      const room = right - leftEdge;
       const shown = ellipsize(ctx, mark.text, room);
       if (shown) {
         ctx.fillStyle = mark.color ?? inkFor(background).ink;
@@ -625,7 +642,7 @@ const footerPlugin: Plugin = {
       ctx.fillStyle = inkFor(background).muted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(ellipsize(ctx, source, right - margin), margin, middle + 0.5);
+      ctx.fillText(ellipsize(ctx, source, right - leftEdge), leftEdge, middle + 0.5);
     }
     ctx.restore();
   },
@@ -875,7 +892,7 @@ function layOutBranded({ config: sent, width, height, background, dpr, style, ou
         // Pinned after the spread: Chart.js skips a plugin whose option is false, so a
         // request must not be able to name any of these. The guard has no options of its own.
         background: { color: background },
-        chartpngFooter: { background, watermark, source, mark: brand?.mark, chipSize: output ? OUTPUT_MIN_FONT : undefined },
+        chartpngFooter: { background, watermark, source, mark: brand?.mark, chipSize: output ? OUTPUT_MIN_FONT : undefined, align: !!brand },
         chartpngPlot: { color: brand?.plot },
         chartpngRangeGuard: {},
       },
