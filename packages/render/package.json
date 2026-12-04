@@ -12,7 +12,7 @@
     }
   },
   "bin": {
-    "chartpng-render": "./bin/chartpng-render.js"
+    "chartpng-render": "bin/chartpng-render.js"
   },
   "files": [
     "dist",

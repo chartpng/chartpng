@@ -25,6 +25,10 @@ claude mcp add chartpng -- npx -y @chartpng/mcp
 
 Each package's README has the options and the setup for other MCP clients.
 
+The MCP server is also listed on Glama:
+
+[![chartpng/chartpng MCP server](https://glama.ai/mcp/servers/chartpng/chartpng/badges/score.svg)](https://glama.ai/mcp/servers/chartpng/chartpng)
+
 ## Draw charts yourself
 
 [`@chartpng/render`](https://www.npmjs.com/package/@chartpng/render) draws a Chart.js config, or a CSV, as a PNG in Node with no browser and no watermark. It is the engine chartpng.dev runs, and its source is here: [`packages/render`](packages/render) and the [`src`](src) files it is built from. Each version is published to npm from this repository by [a workflow](.github/workflows/render.yml) with npm provenance.
