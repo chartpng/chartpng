@@ -4,9 +4,9 @@
 // palette and the datasets, the image background with bkg. Explicit Chart.js options still win.
 //
 // A config can only NAME a font family. Which families exist is decided by code that runs in the
-// process: the engine bundles IBM Plex Sans, and the library (@chartpng/render) adds the ones its
-// user registers with registerFont. The hosted service never registers any, so there a brand can
-// only name IBM Plex Sans, and any other family is refused (unknown_font).
+// process: the engine bundles IBM Plex Sans, and registerFont (register-font.ts) adds the others: the
+// library's user calls it from @chartpng/render, the hosted service calls it for Archivo, Inter and
+// Nunito (service-fonts.ts). Any other family is refused (unknown_font).
 import { RenderError } from './errors.ts';
 
 // Registered in render.ts from src/fonts/plex.ts. Skia takes one face per family and weight, so

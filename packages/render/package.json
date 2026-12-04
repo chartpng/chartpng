@@ -1,6 +1,6 @@
 {
   "name": "@chartpng/render",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Chart.js config to PNG on the server, without a browser. The engine behind chartpng.dev.",
   "type": "module",
   "main": "./dist/packages/render/index.js",

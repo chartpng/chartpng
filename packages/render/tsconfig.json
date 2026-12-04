@@ -35,6 +35,7 @@
     "../../src/lib/presets.ts",
     "../../src/lib/theme.ts",
     "../../src/lib/brand.ts",
+    "../../src/lib/register-font.ts",
     "../../src/lib/style.ts",
     "../../src/lib/errors.ts",
     "../../src/lib/labels.ts",

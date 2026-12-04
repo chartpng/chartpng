@@ -822,13 +822,17 @@ function compactOptions(options: Record<string, any>, type: string, width: numbe
   if (type === 'bar' || type === 'line') {
     for (const id of [indexAxis, valueAxis]) scales[id] = isObject(scales[id]) ? { ...scales[id] } : {};
     const category = scales[indexAxis];
-    const budget = (indexAxis === 'x' ? height : width) * 0.2;
-    const maxChars = Math.max(4, Math.floor(budget / 7));
+    // Labels under the plot are cut to their share of the width, so they lie flat instead of
+    // turning on end; labels beside it (indexAxis y) to a fifth of the width. Counting from the
+    // height cut labels that fitted across: "15 Sep" came out "15 …" on a short, wide image.
     const ticks = isObject(category.ticks) ? category.ticks : {};
     if (ticks.callback === undefined && (category.type === undefined || category.type === 'category')) {
       category.ticks = {
         ...ticks,
         callback(this: any, value: number) {
+          const count = Math.max(1, this.getLabels?.().length ?? 1);
+          const budget = indexAxis === 'x' ? (width * 0.9) / count : width * 0.2;
+          const maxChars = Math.max(4, Math.floor(budget / 7));
           const label = String(this.getLabelForValue(value) ?? '');
           return label.length > maxChars ? `${label.slice(0, maxChars - 1)}…` : label;
         },

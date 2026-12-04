@@ -6,10 +6,10 @@ import type { ChartConfig } from '../../src/lib/render.ts';
 import { FIX_CODES, repairConfig } from '../../src/lib/repair.ts';
 import type { FixCode } from '../../src/lib/repair.ts';
 import { OUTPUT_PRESET_NAMES, PRESET_NAMES } from '../../src/lib/presets.ts';
-import { allowFamily, availableFamilies, checkRegistrable } from '../../src/lib/brand.ts';
+import { availableFamilies } from '../../src/lib/brand.ts';
+import { registerFontSource } from '../../src/lib/register-font.ts';
 import type { Brand } from '../../src/lib/brand.ts';
 import { THEME_NAMES } from '../../src/lib/theme.ts';
-import { GlobalFonts } from '@napi-rs/canvas';
 import { parseTable, TABLE_CHART_TYPES, TABLE_MAX_ROWS, tableChartUrl } from '../../src/lib/table-chart.ts';
 import type { TableChartType } from '../../src/lib/table-chart.ts';
 
@@ -26,10 +26,7 @@ export type { Brand, ChartConfig, FixCode, TableChartType };
  * the file is not a font.
  */
 export function registerFont(source: string | Uint8Array, family: string): void {
-  checkRegistrable(family);
-  const loaded = typeof source === 'string' ? GlobalFonts.registerFromPath(source, family) : GlobalFonts.register(Buffer.from(source), family);
-  if (!loaded) throw new RenderError(`could not read ${typeof source === 'string' ? JSON.stringify(source.slice(0, 80)) : 'the given bytes'} as a font file`, 'bad_font');
-  allowFamily(family);
+  registerFontSource(source, family);
 }
 
 /** The font families a brand may name in this process: IBM Plex Sans and the ones registerFont added. */
