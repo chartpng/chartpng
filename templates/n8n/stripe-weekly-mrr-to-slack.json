@@ -172,12 +172,6 @@
               "name": "alertDropPercent",
               "type": "number",
               "value": 20
-            },
-            {
-              "id": "settings-alert",
-              "name": "alertDropPercent",
-              "type": "number",
-              "value": 20
             }
           ]
         },

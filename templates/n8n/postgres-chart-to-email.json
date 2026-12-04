@@ -11,9 +11,9 @@
         -60
       ],
       "parameters": {
-        "content": "### How it works\nEvery Monday at 08:00 this workflow runs one read-only SQL query on your Postgres database and emails the result as a chart. The query returns one row per week with `week`, `orders` and `revenue`; the workflow builds a bar chart of revenue, and ChartPNG (chartpng.dev) draws it as a PNG from a Chart.js config in the image URL. The email links that image and repeats every number in a table, because some mail clients block remote images until the reader allows them.\n\nAn empty result, or a row without a number in `orders` or `revenue`, stops the run with a message that names the row, so nobody gets a chart that shows a gap as 0. Text from the database is escaped before it goes into the email.\n\n### Setup\n1. Replace the query in **Example query (replace)** with your own SELECT that returns `week`, `orders` and `revenue`, oldest week first.\n2. Select a Postgres credential, ideally for a database user that can only SELECT.\n3. Select an SMTP credential in **Send email**.\n4. In **Settings**, set `fromEmail`, `toEmail`, `subject` and `chartTitle`.\n5. Run the workflow once, check the email, then activate it.\n\n### Customization\nChange the chart in **Build chart**, for example to plot orders. Without a ChartPNG key the image carries a small watermark; a signed URL removes it: https://chartpng.dev/docs#signed-urls. Guide: https://chartpng.dev/guides/postgres-chart-to-email",
+        "content": "### How it works\nEvery Monday at 08:00 this workflow runs one read-only SQL query on your Postgres database and emails the result: a line of text with the main figure, a KPI card for orders, a bar chart of revenue and a table of every number. The query returns one row per week with `week`, `orders` and `revenue`. ChartPNG (chartpng.dev) draws each PNG from the Chart.js config in its Image URL; nothing is uploaded.\n\nAn empty result sends a short email saying so. The bar chart is requested once before sending; if it fails, the same email goes out as text and a table. A row without a number in `orders` or `revenue` stops the run with a message that names the row. When revenue fell by `alertDropPercent` or more on the week before, a second email goes to `alertToEmail`.\n\n### Setup\n1. Replace the query in **Example query (replace)** with your own SELECT that returns `week`, `orders` and `revenue`, oldest week first.\n2. Select a Postgres credential, ideally for a database user that can only SELECT.\n3. Select an SMTP credential in the four email nodes.\n4. In **Settings**, set the addresses, `subject` and `chartTitle`.\n5. Run it once, check the email, then activate it.\n\n### Customization\nSet `alertDropPercent` to 0 to turn the alert off. Without a Pro key the images are drawn on the Free plan, with a Watermark; a Signed URL removes it: https://chartpng.dev/docs#signed-urls. Guide: https://chartpng.dev/guides/postgres-chart-to-email",
         "width": 440,
-        "height": 820
+        "height": 1020
       }
     },
     {
@@ -26,9 +26,9 @@
         140
       ],
       "parameters": {
-        "content": "## When and to whom\nRuns every Monday at 08:00 in the workflow timezone. **Settings** holds the sender, the recipients, the subject and the chart title.",
+        "content": "## When and to whom\nRuns every Monday at 08:00 in the workflow timezone. **Settings** holds the addresses, the subject, the chart title and the alert limit.",
         "width": 460,
-        "height": 340,
+        "height": 360,
         "color": 7
       }
     },
@@ -44,13 +44,13 @@
       "parameters": {
         "content": "## Replace this query\nIt reads a made-up `orders` table. Use your own SELECT that returns `week`, `orders` and `revenue`.",
         "width": 240,
-        "height": 400,
+        "height": 440,
         "color": 3
       }
     },
     {
-      "id": "pg-section-chart",
-      "name": "Section: chart",
+      "id": "pg-section-report",
+      "name": "Section: report",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
@@ -58,9 +58,9 @@
         140
       ],
       "parameters": {
-        "content": "## Build the chart and the email\nRevenue by week as a ChartPNG image URL, alt text, a summary line and the same numbers as an HTML table.",
-        "width": 240,
-        "height": 340,
+        "content": "## Work out the report\nValidates the rows, builds the KPI card, the bar chart, the summary and the table. An empty result takes the false branch.",
+        "width": 480,
+        "height": 600,
         "color": 7
       }
     },
@@ -70,13 +70,29 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1020,
+        1260,
         140
       ],
       "parameters": {
-        "content": "## Send the email\nThe chart as an image with the table under it.",
-        "width": 240,
-        "height": 340,
+        "content": "## Check the chart, send\nRequests the bar chart once. If it fails, the same figures go as text and a table.",
+        "width": 260,
+        "height": 600,
+        "color": 7
+      }
+    },
+    {
+      "id": "pg-section-alert",
+      "name": "Section: alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        140
+      ],
+      "parameters": {
+        "content": "## Alert on a drop\nWhen revenue fell by `alertDropPercent` or more, a second email goes to `alertToEmail`.",
+        "width": 460,
+        "height": 360,
         "color": 7
       }
     },
@@ -130,6 +146,12 @@
               "value": "team@example.com"
             },
             {
+              "id": "p-alert-to",
+              "name": "alertToEmail",
+              "type": "string",
+              "value": "oncall@example.com"
+            },
+            {
               "id": "p-subject",
               "name": "subject",
               "type": "string",
@@ -140,6 +162,12 @@
               "name": "chartTitle",
               "type": "string",
               "value": "Revenue by week"
+            },
+            {
+              "id": "p-drop",
+              "name": "alertDropPercent",
+              "type": "number",
+              "value": 20
             }
           ]
         },
@@ -160,6 +188,7 @@
         540,
         320
       ],
+      "alwaysOutputData": true,
       "credentials": {
         "postgres": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -171,14 +200,47 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// Rows come from the Postgres node, one item per week, oldest first.\nconst rows = $input.all().map((item) => item.json);\nif (rows.length === 0) throw new Error('The query returned no rows, so there is nothing to chart.');\n\nconst weeks = rows.map((r) => String(r.week));\n// Number(null) and Number('') are 0, so a missing figure has to be caught before Number().\nconst bad = (v) => v == null || String(v).trim() === '' || !Number.isFinite(Number(v));\nconst badRow = rows.findIndex((r) => bad(r.orders) || bad(r.revenue));\nif (badRow !== -1) {\n  throw new Error('Row ' + (badRow + 1) + ' (week ' + weeks[badRow] + ') has no number in orders or revenue. Every row needs numeric orders and revenue columns.');\n}\nconst orders = rows.map((r) => Number(r.orders));\nconst revenue = rows.map((r) => Number(r.revenue));\n\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst money = (n) => String(Math.round(n)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',');\n\nconst chart = {\n  type: 'bar',\n  data: { labels: weeks, datasets: [{ label: 'Revenue', data: revenue }] },\n  options: { plugins: { title: { display: true, text: $('Settings').first().json.chartTitle }, chartpng: { source: 'Source: orders table' } } },\n};\nconst imageUrl = 'https://chartpng.dev/chart?w=800&h=450&dpr=2&c=' + encodeURIComponent(JSON.stringify(chart));\n\nconst last = revenue.length - 1;\nlet summary = 'Week of ' + weeks[last] + ': ' + money(revenue[last]) + ' revenue from ' + orders[last] + ' orders.';\nif (last > 0 && revenue[last - 1] > 0) {\n  const pct = ((revenue[last] - revenue[last - 1]) / revenue[last - 1]) * 100;\n  summary += ' ' + (pct >= 0 ? 'Up ' : 'Down ') + Math.abs(pct).toFixed(1) + '% on the week before.';\n}\nconst alt = 'Bar chart of revenue by week, ' + rows.length + ' weeks. ' + summary;\n\n// The same numbers as text, for mail clients that block remote images.\nconst cell = 'padding:4px 12px;border-bottom:1px solid #dddddd;';\nconst tableHtml = rows\n  .map((r, i) => '<tr><td style=\"' + cell + '\">' + esc(weeks[i]) + '</td><td style=\"' + cell + 'text-align:right\">' + orders[i] + '</td><td style=\"' + cell + 'text-align:right\">' + money(revenue[i]) + '</td></tr>')\n  .join('');\n\nreturn [{ json: { chart, imageUrl, alt: esc(alt), summary: esc(summary), tableHtml } }];"
+        "jsCode": "// Rows come from the Postgres node, one item per week, oldest first. Everything that is sent is worked out here:\n// the two chart URLs, the summary line, the table, and whether revenue dropped enough to alert.\nconst { chartTitle, alertDropPercent } = $('Settings').first().json;\nif (typeof alertDropPercent !== 'number' || !(alertDropPercent >= 0)) throw new Error('Set alertDropPercent in Settings to a number, 0 to turn the alert off.');\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst money = (n) => String(Math.round(n)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',');\n\n// The query node always outputs one item, even for no rows, so an empty result gets here instead of ending the run.\nconst rows = $input.all().map((item) => item.json).filter((row) => Object.keys(row).length > 0);\nif (rows.length === 0) return [{ json: { status: 'empty', message: esc(chartTitle + ': the query returned no rows, so there is no report this week.') } }];\n\nconst weeks = rows.map((r) => String(r.week));\n// Number(null) and Number('') are 0, so a missing figure has to be caught before Number().\nconst bad = (v) => v == null || String(v).trim() === '' || !Number.isFinite(Number(v));\nconst badRow = rows.findIndex((r) => bad(r.orders) || bad(r.revenue));\nif (badRow !== -1) {\n  throw new Error('Row ' + (badRow + 1) + ' (week ' + weeks[badRow] + ') has no number in orders or revenue. Every row needs numeric orders and revenue columns.');\n}\nconst orders = rows.map((r) => Number(r.orders));\nconst revenue = rows.map((r) => Number(r.revenue));\nconst last = revenue.length - 1;\n\n// 1. Revenue by week.\nconst chart = {\n  type: 'bar',\n  data: { labels: weeks, datasets: [{ label: 'Revenue', data: revenue }] },\n  options: { plugins: { title: { display: true, text: chartTitle }, chartpng: { source: 'Source: orders table' } } },\n};\nconst imageUrl = 'https://chartpng.dev/chart?w=800&h=450&dpr=2&c=' + encodeURIComponent(JSON.stringify(chart));\n\n// 2. Orders as a KPI card: the last week, its change on the week before and a sparkline. With one week there is nothing to compare.\nconst kpiChart = {\n  type: 'line',\n  data: { labels: weeks, datasets: [{ label: 'Orders', data: orders }] },\n  options: { plugins: { title: { display: true, text: 'Orders' }, subtitle: { display: true, text: 'Last ' + rows.length + ' weeks' }, chartpng: { preset: 'kpi', previous: last > 0 ? orders[last - 1] : undefined, source: 'Source: orders table' } } },\n};\nconst kpiUrl = 'https://chartpng.dev/chart?w=800&h=400&dpr=2&c=' + encodeURIComponent(JSON.stringify(kpiChart));\n\n// The revenue change on the week before. From 0 there is no percentage.\nconst change = last > 0 && revenue[last - 1] > 0 ? ((revenue[last] - revenue[last - 1]) / revenue[last - 1]) * 100 : null;\nlet summary = 'Week of ' + weeks[last] + ': ' + money(revenue[last]) + ' revenue from ' + orders[last] + ' orders.';\nif (change !== null) summary += ' ' + (change >= 0 ? 'Up ' : 'Down ') + Math.abs(change).toFixed(1) + '% on the week before.';\nconst alt = 'Bar chart of revenue by week, ' + rows.length + ' weeks. ' + summary;\nconst ordersChange = last > 0 && orders[last - 1] > 0 ? ((orders[last] - orders[last - 1]) / orders[last - 1]) * 100 : null;\nconst kpiAlt = 'Orders in the week of ' + weeks[last] + ': ' + orders[last] + (ordersChange === null ? '' : ', ' + (ordersChange >= 0 ? 'up ' : 'down ') + Math.abs(ordersChange).toFixed(1) + '% on the week before') + '. Line of the last ' + rows.length + ' weeks.';\n\n// The same numbers as text, for mail clients that block remote images and for the email sent when a chart cannot be drawn.\nconst cell = 'padding:4px 12px;border-bottom:1px solid #dddddd;';\nconst tableHtml = rows\n  .map((r, i) => '<tr><td style=\"' + cell + '\">' + esc(weeks[i]) + '</td><td style=\"' + cell + 'text-align:right\">' + orders[i] + '</td><td style=\"' + cell + 'text-align:right\">' + money(revenue[i]) + '</td></tr>')\n  .join('');\n\nconst dropped = alertDropPercent > 0 && change !== null && change <= -alertDropPercent;\nconst alertText = esc(chartTitle + ' fell ' + Math.abs(change ?? 0).toFixed(1) + '% in the week of ' + weeks[last] + ': ' + money(revenue[last]) + ' against ' + money(last > 0 ? revenue[last - 1] : 0) + ' the week before, from ' + orders[last] + ' orders against ' + (last > 0 ? orders[last - 1] : 0) + '.');\n\nreturn [{ json: { status: 'ok', chart, imageUrl, kpiUrl, alt: esc(alt), kpiAlt: esc(kpiAlt), summary: esc(summary), tableHtml, dropped, alertText } }];"
       },
       "id": "pg-build",
-      "name": "Build chart",
+      "name": "Build report",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        820,
+        800,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "pg-any-cond",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "pg-any",
+      "name": "Any rows?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1020,
         320
       ]
     },
@@ -188,7 +250,53 @@
         "toEmail": "={{ $('Settings').first().json.toEmail }}",
         "subject": "={{ $('Settings').first().json.subject }}",
         "emailFormat": "html",
-        "html": "=<p>Revenue by week, the last 8 full weeks.</p>\n<img src=\"{{ $json.imageUrl }}\" alt=\"{{ $json.alt }}\" width=\"600\" style=\"max-width:100%;height:auto\">\n<p>{{ $json.summary }}</p>\n<table style=\"border-collapse:collapse;font-size:14px\">\n<tr><th style=\"padding:4px 12px;text-align:left\">Week</th><th style=\"padding:4px 12px;text-align:right\">Orders</th><th style=\"padding:4px 12px;text-align:right\">Revenue</th></tr>\n{{ $json.tableHtml }}\n</table>",
+        "html": "=<p>{{ $json.message }}</p>",
+        "options": {}
+      },
+      "id": "pg-none",
+      "name": "Send email: no data",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1020,
+        580
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Build report').first().json.imageUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "pg-check",
+      "name": "Check the chart",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        320
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.fromEmail }}",
+        "toEmail": "={{ $('Settings').first().json.toEmail }}",
+        "subject": "={{ $('Settings').first().json.subject }}",
+        "emailFormat": "html",
+        "html": "=<p>{{ $('Build report').first().json.summary }}</p>\n<img src=\"{{ $('Build report').first().json.kpiUrl }}\" alt=\"{{ $('Build report').first().json.kpiAlt }}\" width=\"600\" style=\"max-width:100%;height:auto\">\n<img src=\"{{ $('Build report').first().json.imageUrl }}\" alt=\"{{ $('Build report').first().json.alt }}\" width=\"600\" style=\"max-width:100%;height:auto\">\n<table style=\"border-collapse:collapse;font-size:14px\">\n<tr><th style=\"padding:4px 12px;text-align:left\">Week</th><th style=\"padding:4px 12px;text-align:right\">Orders</th><th style=\"padding:4px 12px;text-align:right\">Revenue</th></tr>\n{{ $('Build report').first().json.tableHtml }}\n</table>",
         "options": {}
       },
       "id": "pg-email",
@@ -196,7 +304,89 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1100,
+        1380,
+        240
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.fromEmail }}",
+        "toEmail": "={{ $('Settings').first().json.toEmail }}",
+        "subject": "={{ $('Settings').first().json.subject }}",
+        "emailFormat": "html",
+        "html": "=<p>{{ $('Build report').first().json.summary }}</p>\n<p><em>The charts could not be drawn this week, so this report is text only.</em></p>\n<table style=\"border-collapse:collapse;font-size:14px\">\n<tr><th style=\"padding:4px 12px;text-align:left\">Week</th><th style=\"padding:4px 12px;text-align:right\">Orders</th><th style=\"padding:4px 12px;text-align:right\">Revenue</th></tr>\n{{ $('Build report').first().json.tableHtml }}\n</table>",
+        "options": {}
+      },
+      "id": "pg-text",
+      "name": "Send text-only email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1380,
+        440
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "pg-drop-cond",
+              "leftValue": "={{ $('Build report').first().json.dropped }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "pg-drop",
+      "name": "Revenue dropped?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1620,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.fromEmail }}",
+        "toEmail": "={{ $('Settings').first().json.alertToEmail }}",
+        "subject": "={{ 'Alert: ' + $('Settings').first().json.subject }}",
+        "emailFormat": "html",
+        "html": "=<p>{{ $('Build report').first().json.alertText }}</p>",
+        "options": {}
+      },
+      "id": "pg-alert",
+      "name": "Send alert email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1840,
         320
       ],
       "credentials": {
@@ -234,14 +424,43 @@
       "main": [
         [
           {
-            "node": "Build chart",
+            "node": "Build report",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Build chart": {
+    "Build report": {
+      "main": [
+        [
+          {
+            "node": "Any rows?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any rows?": {
+      "main": [
+        [
+          {
+            "node": "Check the chart",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send email: no data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the chart": {
       "main": [
         [
           {
@@ -249,7 +468,48 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Send text-only email",
+            "type": "main",
+            "index": 0
+          }
         ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Revenue dropped?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send text-only email": {
+      "main": [
+        [
+          {
+            "node": "Revenue dropped?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revenue dropped?": {
+      "main": [
+        [
+          {
+            "node": "Send alert email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   },

@@ -11,9 +11,9 @@
         -60
       ],
       "parameters": {
-        "content": "### How it works\nEvery Monday at 09:00 this workflow reads a Google Sheet and sends it to a Telegram chat as a bar chart. Google Sheets has no API that exports its own charts, so the workflow builds the chart from the rows instead: ChartPNG (chartpng.dev) draws a PNG from a Chart.js config in the image URL, and Telegram receives that URL in the Photo field. No file is uploaded and no binary data is passed.\n\n**Check the render** opens the URL once before anything is sent, so a sheet with a missing or non-numeric value stops the run with a message that names the row, instead of sending a broken image. A Slack branch is included, disabled.\n\n### Setup\n1. Make a tab with two headers: `label` (the bar names) and `value` (numbers).\n2. In **Settings**, set `spreadsheetId` (the long ID in the sheet's URL), `sheetName`, `chartTitle` and `telegramChatId`.\n3. Select your Google Sheets credential in **Read rows** and your Telegram bot credential in **Send photo to Telegram**. Message the bot once from the chat first.\n4. Run the workflow once, check the photo in Telegram, then activate it.\n\n### Customization\nTo also post to Slack, enable **Post to Slack**, select a Slack credential and set `slackChannelId`. Slack takes image URLs up to 3000 characters; over that, only the Slack node stops. Without a ChartPNG key the image carries a small watermark; a signed URL removes it: https://chartpng.dev/docs#signed-urls. Guide: https://chartpng.dev/guides/google-sheets-chart-to-telegram",
+        "content": "### How it works\nEvery Monday at 09:00 this workflow reads a Google Sheet and sends it to a Telegram chat as a bar chart. Google Sheets has no API that exports its own charts, so the workflow draws one from the rows: ChartPNG (chartpng.dev) makes a PNG from the Chart.js config in the Image URL, and Telegram takes that URL in the Photo field. Nothing is uploaded.\n\nThe caption compares the last row with the one before, and names the highest and lowest row. An empty tab, or a sheet that has not changed since the last report, sends a short message instead. The chart is requested once before sending; if it fails, the figures go as text. When the last row moved by `alertChangePercent` or more, a second message says so. Slack is an optional, disabled branch.\n\n### Setup\n1. Make a tab with two headers: `label` (the bar names) and `value` (numbers).\n2. In **Settings**, set `spreadsheetId`, `sheetName`, `chartTitle` and `telegramChatId`.\n3. Select a Google Sheets credential in **Read rows** and a Telegram credential in the four Telegram nodes. Message the bot once from the chat first.\n4. Run it once, check Telegram, then activate it.\n\n### Customization\n`alertChangePercent` (0 turns the alert off) and `skipIfUnchanged` are in **Settings**; the unchanged check only works once the workflow is active. For Slack, enable **Post to Slack** and set `slackChannelId`. Without a Pro key the image is drawn on the Free plan, with a Watermark; a Signed URL removes it: https://chartpng.dev/docs#signed-urls. Guide: https://chartpng.dev/guides/google-sheets-chart-to-telegram",
         "width": 440,
-        "height": 800
+        "height": 1000
       }
     },
     {
@@ -26,9 +26,9 @@
         140
       ],
       "parameters": {
-        "content": "## When and which sheet\nRuns every Monday at 09:00 in the workflow timezone. **Settings** holds the sheet, the title and where the chart goes.",
+        "content": "## When and which sheet\nRuns every Monday at 09:00 in the workflow timezone. **Settings** holds the sheet, the title, the chats and the alert limit.",
         "width": 460,
-        "height": 340,
+        "height": 360,
         "color": 7
       }
     },
@@ -42,15 +42,15 @@
         140
       ],
       "parameters": {
-        "content": "## Read the sheet\nOne item per row of the tab, with its `label` and `value` columns.",
-        "width": 220,
-        "height": 340,
+        "content": "## Read the sheet\nOne item per row, with its `label` and `value`. An empty tab still gives one empty item, so it reaches the next node.",
+        "width": 240,
+        "height": 360,
         "color": 7
       }
     },
     {
-      "id": "sheets-section-chart",
-      "name": "Section: chart",
+      "id": "sheets-section-report",
+      "name": "Section: report",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
@@ -58,9 +58,9 @@
         140
       ],
       "parameters": {
-        "content": "## Build and check the chart\nTurns the rows into a ChartPNG image URL and opens it once, so a bad row stops the run before anything is sent.",
+        "content": "## Work out the report\nValidates the rows, compares the last one with the one before and builds everything that is sent. An empty or unchanged sheet takes the false branch.",
         "width": 480,
-        "height": 340,
+        "height": 600,
         "color": 7
       }
     },
@@ -70,13 +70,29 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1240,
-        60
+        1220,
+        140
       ],
       "parameters": {
-        "content": "## Send the chart\nTelegram gets the image URL as a photo with a caption. The Slack branch is off until you enable it.",
-        "width": 260,
-        "height": 520,
+        "content": "## Check the chart, send\nRequests the Image URL once. If it fails, the figures go as text. Then the last report is remembered. Slack is optional and off.",
+        "width": 620,
+        "height": 760,
+        "color": 7
+      }
+    },
+    {
+      "id": "sheets-section-alert",
+      "name": "Section: alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1860,
+        140
+      ],
+      "parameters": {
+        "content": "## Alert on a move\nWhen the last row changed by `alertChangePercent` or more, a second Telegram message says so.",
+        "width": 460,
+        "height": 360,
         "color": 7
       }
     },
@@ -146,6 +162,18 @@
               "name": "slackChannelId",
               "type": "string",
               "value": "REPLACE_WITH_CHANNEL_ID"
+            },
+            {
+              "id": "s-alert",
+              "name": "alertChangePercent",
+              "type": "number",
+              "value": 25
+            },
+            {
+              "id": "s-skip",
+              "name": "skipIfUnchanged",
+              "type": "boolean",
+              "value": true
             }
           ]
         },
@@ -176,6 +204,7 @@
         500,
         320
       ],
+      "alwaysOutputData": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -187,10 +216,10 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// One bar chart from the sheet: the \"label\" column names a bar, \"value\" sets its height.\n// The title comes from chartTitle in Settings.\nconst TITLE = $('Settings').first().json.chartTitle;\nconst rows = $input.all().map((item) => item.json);\nif (!rows.length) throw new Error('The sheet needs a label column and a numeric value column.');\n// Number('') and Number(null) are 0, so an empty cell has to be caught before Number().\nconst bad = (v) => v == null || String(v).trim() === '' || Number.isNaN(Number(v));\nconst badRow = rows.findIndex((row) => bad(row.value));\nif (badRow !== -1) {\n  throw new Error('Row ' + (badRow + 1) + ' of the sheet (label \"' + rows[badRow].label + '\") has no number in the value column. The sheet needs a label column and a numeric value column.');\n}\nconst labels = rows.map((row) => String(row.label));\nconst values = rows.map((row) => Number(row.value));\nconst chart = {\n  type: 'bar',\n  data: { labels, datasets: [{ label: TITLE, data: values }] },\n  options: { plugins: { legend: { display: false }, title: { display: true, text: TITLE }, chartpng: { source: 'Source: Google Sheets' } } },\n};\nconst imageUrl = 'https://chartpng.dev/chart?w=800&h=450&dpr=2&c=' + encodeURIComponent(JSON.stringify(chart));\nconst caption = TITLE + ': ' + values.at(-1) + ' in ' + labels.at(-1);\n// Slack refuses an image block whose URL is longer than 3000 characters. Telegram has no such limit and does not read\n// blocks or slackError; the Post to Slack node stops with slackError, so Slack never gets a broken message.\nconst blocks = [{ type: 'image', image_url: imageUrl, alt_text: caption }];\nconst slackError = imageUrl.length > 3000\n  ? 'The chart URL is ' + imageUrl.length + ' characters and Slack takes at most 3000 in an image block. Use fewer rows or shorter labels. Telegram is not affected.'\n  : '';\nreturn [{ json: { imageUrl, caption, blocks, slackError } }];"
+        "jsCode": "// One bar chart from the sheet: the \"label\" column names a bar, \"value\" sets its height. The comparison, the alert and the\n// text-only version are worked out here from the same rows, so the nodes after this one only send.\nconst { chartTitle, sheetName, alertChangePercent, skipIfUnchanged } = $('Settings').first().json;\nif (typeof alertChangePercent !== 'number' || !(alertChangePercent >= 0)) throw new Error('Set alertChangePercent in Settings to a number, 0 to turn the alert off.');\n// Telegram (parse mode HTML) and Slack both want & < > escaped.\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '\\u2026' : s);\nconst blank = (v) => v == null || String(v).trim() === '';\nconst fmt = (n) => (Number.isInteger(n) ? n.toLocaleString('en') : String(Math.round(n * 100) / 100));\n\n// Read rows always outputs one item, even for an empty tab, so an empty sheet gets here instead of ending the run.\nconst all = $input.all().map((item) => item.json);\nconst rows = all.filter((row) => !(blank(row.label) && blank(row.value)));\nif (rows.length === 0) {\n  // Rows that have other columns but no label or value are a wrong header, which is not the same as an empty tab.\n  if (all.some((row) => Object.values(row).some((v) => !blank(v)))) throw new Error('The \"' + sheetName + '\" tab has data but no label and value columns. Put the headers label and value in its first row.');\n  return [{ json: { status: 'empty', message: esc(chartTitle + ': the \"' + sheetName + '\" tab has no rows, so there is no chart this week.') } }];\n}\n// Number('') and Number(null) are 0, so an empty cell has to be caught before Number().\nrows.forEach((row, i) => {\n  if (blank(row.label)) throw new Error('Row ' + (i + 1) + ' of the sheet has a value but no label. The sheet needs a label column and a numeric value column.');\n  if (blank(row.value) || !Number.isFinite(Number(row.value))) {\n    throw new Error('Row ' + (i + 1) + ' of the sheet (label \"' + row.label + '\") has no number in the value column. The sheet needs a label column and a numeric value column.');\n  }\n});\nconst labels = rows.map((row) => String(row.label));\nconst values = rows.map((row) => Number(row.value));\n\n// The same rows as the last report: nothing new to say. Workflow static data is saved only when the workflow runs active,\n// so a manual test always reports.\nconst fingerprint = rows.map((row) => row.label + ':' + row.value).join('|');\nif (skipIfUnchanged && $getWorkflowStaticData('global').lastFingerprint === fingerprint) {\n  return [{ json: { status: 'unchanged', message: esc(chartTitle + ': no new rows in the \"' + sheetName + '\" tab since the last report (last row: ' + clip(labels.at(-1), 40) + ', ' + fmt(values.at(-1)) + ').') } }];\n}\n\n// The last row against the one before. From 0 there is no percentage, so that case is told in words and never alerts.\nconst last = values.at(-1);\nconst previous = values.length > 1 ? values.at(-2) : null;\nconst before = labels.length > 1 ? clip(labels.at(-2), 40) : '';\nlet change = null;\nlet trend = 'no earlier row to compare with';\nif (previous !== null) {\n  if (last === previous) { change = 0; trend = 'unchanged on ' + before; }\n  else if (previous === 0) trend = (last > 0 ? 'up' : 'down') + ' from 0 on ' + before;\n  else {\n    change = Math.round(((last - previous) / Math.abs(previous)) * 1000) / 10;\n    trend = (change > 0 ? 'up ' : 'down ') + Math.abs(change) + '% on ' + before + ' (' + fmt(previous) + ')';\n  }\n}\nconst first = chartTitle + ': ' + fmt(last) + ' in ' + clip(labels.at(-1), 40) + ', ' + trend + '.';\nlet ranking = '';\nif (values.length > 1) {\n  const hi = values.indexOf(Math.max(...values));\n  const lo = values.indexOf(Math.min(...values));\n  ranking = 'Highest ' + clip(labels[hi], 40) + ' (' + fmt(values[hi]) + '), lowest ' + clip(labels[lo], 40) + ' (' + fmt(values[lo]) + '), average ' + fmt(values.reduce((a, b) => a + b, 0) / values.length) + ' over ' + values.length + ' rows.';\n}\nconst plain = clip(first + (ranking ? '\\n' + ranking : ''), 700);\nconst caption = esc(plain);\n\nconst chart = {\n  type: 'bar',\n  data: { labels, datasets: [{ label: chartTitle, data: values }] },\n  options: { plugins: { legend: { display: false }, title: { display: true, text: chartTitle }, chartpng: { source: 'Source: Google Sheets' } } },\n};\nconst imageUrl = 'https://chartpng.dev/chart?w=800&h=450&dpr=2&c=' + encodeURIComponent(JSON.stringify(chart));\nconst alt = 'Bar chart of ' + chartTitle + ', ' + values.length + ' rows. ' + first;\n\n// Posted instead of the photo when the chart cannot be drawn: the last 12 rows as text.\nconst lines = rows.slice(-12).map((row, i, shown) => clip(String(row.label), 40) + ': ' + fmt(values[values.length - shown.length + i]));\nconst textReport = esc(plain) + '\\n\\n' + esc(lines.join('\\n')) + '\\n\\nThe chart could not be drawn this week, so this report is text only.';\n\nconst alert = alertChangePercent > 0 && change !== null && Math.abs(change) >= alertChangePercent;\nconst alertText = esc('Alert: ' + chartTitle + ' is ' + (change > 0 ? 'up ' : 'down ') + Math.abs(change ?? 0) + '% on ' + before + ': ' + fmt(last) + ' against ' + fmt(previous ?? 0) + '.');\n\n// Slack refuses an image block whose URL is longer than 3000 characters. Telegram has no such limit and does not read\n// blocks or slackError; the Post to Slack node stops with slackError, so Slack never gets a broken message.\nconst blocks = [{ type: 'image', image_url: imageUrl, alt_text: alt }];\nconst slackError = imageUrl.length > 3000\n  ? 'The chart URL is ' + imageUrl.length + ' characters and Slack takes at most 3000 in an image block. Use fewer rows or shorter labels. Telegram is not affected.'\n  : '';\nreturn [{ json: { status: 'ok', imageUrl, caption, alt, textReport, alert, alertText, change, fingerprint, blocks, slackError } }];"
       },
       "id": "tg-build",
-      "name": "Build chart URL",
+      "name": "Build report",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -200,44 +229,55 @@
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "={{ $json.imageUrl }}",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "file",
-              "outputPropertyName": "data"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "sheets-any-cond",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
-          }
-        }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "id": "tg-check",
-      "name": "Check the render",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "id": "sheets-any",
+      "name": "Anything new to report?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
       "position": [
-        1000,
+        980,
         320
       ]
     },
     {
       "parameters": {
         "resource": "message",
-        "operation": "sendPhoto",
+        "operation": "sendMessage",
         "chatId": "={{ $('Settings').first().json.telegramChatId }}",
-        "binaryData": false,
-        "file": "={{ $('Build chart URL').first().json.imageUrl }}",
+        "text": "={{ $json.message }}",
         "additionalFields": {
-          "caption": "={{ $('Build chart URL').first().json.caption }}"
+          "appendAttribution": false,
+          "parse_mode": "HTML"
         }
       },
-      "id": "tg-send",
-      "name": "Send photo to Telegram",
+      "id": "tg-nothing",
+      "name": "Post: nothing to report",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1300,
-        220
+        980,
+        580
       ],
       "credentials": {
         "telegramApi": {
@@ -248,6 +288,97 @@
     },
     {
       "parameters": {
+        "url": "={{ $('Build report').first().json.imageUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "tg-check",
+      "name": "Check the chart",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        320
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendPhoto",
+        "chatId": "={{ $('Settings').first().json.telegramChatId }}",
+        "binaryData": false,
+        "file": "={{ $('Build report').first().json.imageUrl }}",
+        "additionalFields": {
+          "caption": "={{ $('Build report').first().json.caption }}",
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "tg-send",
+      "name": "Send photo to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1500,
+        260
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.telegramChatId }}",
+        "text": "={{ $('Build report').first().json.textReport }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "tg-text",
+      "name": "Send text-only report",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1500,
+        460
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Saved only after the report went out, so a failed send is tried again next Monday.\n// Workflow static data persists when the workflow runs active, not in a manual test.\n$getWorkflowStaticData('global').lastFingerprint = $('Build report').first().json.fingerprint;\nreturn [{ json: { remembered: true } }];"
+      },
+      "id": "tg-remember",
+      "name": "Remember this report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1740,
+        320
+      ]
+    },
+    {
+      "parameters": {
         "select": "channel",
         "channelId": {
           "__rl": true,
@@ -255,8 +386,8 @@
           "mode": "id"
         },
         "messageType": "block",
-        "blocksUi": "={{ (() => { const j = $('Build chart URL').first().json; if (j.slackError) throw new Error(j.slackError); return JSON.stringify({ blocks: j.blocks }); })() }}",
-        "text": "={{ $('Build chart URL').first().json.caption }}",
+        "blocksUi": "={{ (() => { const j = $('Build report').first().json; if (j.slackError) throw new Error(j.slackError); return JSON.stringify({ blocks: j.blocks }); })() }}",
+        "text": "={{ $('Build report').first().json.caption }}",
         "otherOptions": {
           "includeLinkToWorkflow": false
         }
@@ -266,14 +397,74 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        1300,
-        420
+        1500,
+        700
       ],
       "disabled": true,
       "credentials": {
         "slackApi": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
           "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "sheets-moved-cond",
+              "leftValue": "={{ $('Build report').first().json.alert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "sheets-moved",
+      "name": "Moved past the limit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.telegramChatId }}",
+        "text": "={{ $('Build report').first().json.alertText }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "tg-alert",
+      "name": "Alert in Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2140,
+        320
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Telegram account"
         }
       }
     }
@@ -305,25 +496,43 @@
       "main": [
         [
           {
-            "node": "Build chart URL",
+            "node": "Build report",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Build chart URL": {
+    "Build report": {
       "main": [
         [
           {
-            "node": "Check the render",
+            "node": "Anything new to report?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Check the render": {
+    "Anything new to report?": {
+      "main": [
+        [
+          {
+            "node": "Check the chart",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post: nothing to report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the chart": {
       "main": [
         [
           {
@@ -336,7 +545,59 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Send text-only report",
+            "type": "main",
+            "index": 0
+          }
         ]
+      ]
+    },
+    "Send photo to Telegram": {
+      "main": [
+        [
+          {
+            "node": "Remember this report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send text-only report": {
+      "main": [
+        [
+          {
+            "node": "Remember this report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember this report": {
+      "main": [
+        [
+          {
+            "node": "Moved past the limit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moved past the limit?": {
+      "main": [
+        [
+          {
+            "node": "Alert in Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   },
